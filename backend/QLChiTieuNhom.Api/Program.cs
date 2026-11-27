@@ -7,6 +7,8 @@ using QLChiTieuNhom.Api.Data;
 using QLChiTieuNhom.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+// Mật khẩu email và các cấu hình riêng của máy: appsettings.Local.json (không đưa lên Git)
+builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
 var config = builder.Configuration;
 
 // ===== Database: SQL Server =====

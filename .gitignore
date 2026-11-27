@@ -39,3 +39,6 @@ backend/QLChiTieuNhom.Api/wwwroot/uploads/*
 # Ban web dung tu flutter build (chia_se_web.bat / nut Cap nhat tao lai)
 backend/QLChiTieuNhom.Api/wwwroot/*
 !backend/QLChiTieuNhom.Api/wwwroot/uploads/
+
+# Mat khau email, cau hinh rieng cua may
+backend/QLChiTieuNhom.Api/appsettings.Local.json

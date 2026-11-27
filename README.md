@@ -201,8 +201,11 @@ xem tổng chi theo tháng, so với ngân sách, biểu đồ theo danh mục, 
 
 Tất cả trong `backend/QLChiTieuNhom.Api/appsettings.json`:
 
-- **Gửi email OTP thật** – mục `Smtp`: điền Gmail + *App Password* (Google Account → Bảo mật → Mật khẩu ứng dụng).
-  Khi để trống, hệ thống chạy **chế độ demo**: mã OTP hiện ngay trên app và in ra cửa sổ server.
+- **Gửi email OTP thật** – chép `appsettings.Local.example.json` thành `appsettings.Local.json` (cùng thư mục) rồi điền
+  Gmail và *mật khẩu ứng dụng* 16 ký tự (Google Account → Bảo mật → Xác minh 2 bước → Mật khẩu ứng dụng).
+  Tệp này nằm trong `.gitignore` nên mật khẩu không lên GitHub. Lưu xong không cần bật lại server.
+  Khi chưa điền, hệ thống chạy **chế độ demo**: mã OTP hiện ngay trên app và in ra cửa sổ server.
+  Đã điền thì app không hiện mã nữa, người dùng phải mở email để lấy mã.
 - **Số tài khoản nhận VietQR** – mục `Payment` (`BankBin` 970436 = Vietcombank, `AccountNo`, `AccountName`).
   Mã QR theo chuẩn NAPAS, app ngân hàng quét được. Nút **"Giả lập thanh toán thành công"** dùng khi demo.
 - **Đăng nhập Google** – vào Firebase Console project `qlchitieunhom-d9d2d` → Authentication → Sign-in method → bật **Google**.
