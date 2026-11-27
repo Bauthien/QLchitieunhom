@@ -1,0 +1,93 @@
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../core/network/api_client.dart';
+import '../data/local/local_db.dart';
+import '../data/models/models.dart';
+import '../data/services/auth_service.dart';
+
+/// Trạng thái đăng nhập. Lưu JWT vào SharedPreferences để mở lại app không phải đăng nhập lại.
+class AuthProvider extends ChangeNotifier {
+  static const _tokenKey = 'auth_token';
+  final _service = AuthService();
+
+  AppUser? _user;
+  bool _initialized = false;
+
+  AppUser? get user => _user;
+  bool get initialized => _initialized;
+  bool get isLoggedIn => _user != null;
+  bool get isAdmin => _user?.isAdmin ?? false;
+
+  AuthProvider() {
+    ApiClient.instance.onUnauthorized = () => logout();
+  }
+
+  /// Khôi phục phiên đăng nhập khi mở app.
+  Future<void> init() async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString(_tokenKey);
+    if (token != null) {
+      ApiClient.instance.token = token;
+      try {
+        _user = await _service.me();
+      } catch (_) {
+        ApiClient.instance.token = null;
+        await prefs.remove(_tokenKey);
+      }
+    }
+    _initialized = true;
+    notifyListeners();
+  }
+
+  Future<void> _setSession(({String token, AppUser user}) s) async {
+    ApiClient.instance.token = s.token;
+    _user = s.user;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_tokenKey, s.token);
+    notifyListeners();
+  }
+
+  Future<void> login(String email, String password) async => _setSession(await _service.login(email.trim(), password));
+
+  Future<void> loginWithGoogle() async => _setSession(await _service.loginWithGoogle());
+
+  Future<void> loginWithFacebook() async => _setSession(await _service.loginWithFacebook());
+
+  Future<String?> register({required String fullName, required String email, required String password, String? phone}) =>
+      _service.register(fullName: fullName.trim(), email: email.trim(), password: password, phone: phone);
+
+  Future<void> verifyEmail(String email, String otp) async => _setSession(await _service.verifyEmail(email, otp));
+
+  Future<String?> resendOtp(String email, {String purpose = 'verify'}) => _service.resendOtp(email, purpose: purpose);
+
+  Future<String?> forgotPassword(String email) => _service.forgotPassword(email.trim());
+
+  Future<void> resetPassword(String email, String otp, String newPassword) => _service.resetPassword(email.trim(), otp.trim(), newPassword);
+
+  Future<void> changePassword(String? current, String newPassword) async {
+    await _service.changePassword(current, newPassword);
+    await refreshMe();
+  }
+
+  Future<void> updateProfile({required String fullName, String? phone, String? address}) async {
+    _user = await _service.updateProfile(fullName: fullName, phone: phone, address: address);
+    notifyListeners();
+  }
+
+  Future<void> refreshMe() async {
+    _user = await _service.me();
+    notifyListeners();
+  }
+
+  Future<void> logout() async {
+    ApiClient.instance.token = null;
+    _user = null;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_tokenKey);
+    try {
+      await LocalDb.instance.clearAll(); // xóa lịch sử tìm kiếm, sản phẩm đã xem trong SQLite
+    } catch (_) {}
+    notifyListeners();
+  }
+}

@@ -18,6 +18,7 @@ analyzer:
     - windows/**
     - macos/**
     - linux/**
+    - bao_cao/**
 
 linter:
   # The lint rules applied to this project can be customized in the

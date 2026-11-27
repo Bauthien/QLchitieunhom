@@ -29,3 +29,13 @@ ios/Flutter/ephemeral/
 # Firebase credentials / private keys
 serviceAccountKey.json
 *-firebase-adminsdk-*.json
+# Backend ASP.NET Core
+backend/**/bin/
+backend/**/obj/
+backend/server.log
+backend/QLChiTieuNhom.Api/wwwroot/uploads/*
+!backend/QLChiTieuNhom.Api/wwwroot/uploads/.gitkeep
+
+# Ban web dung tu flutter build (chia_se_web.bat / nut Cap nhat tao lai)
+backend/QLChiTieuNhom.Api/wwwroot/*
+!backend/QLChiTieuNhom.Api/wwwroot/uploads/

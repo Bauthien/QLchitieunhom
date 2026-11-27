@@ -1,32 +1,50 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
+import 'core/theme/app_theme.dart';
 import 'firebase_options.dart';
-import 'models/app_theme.dart';
-import 'providers/group_provider.dart';
+import 'providers/auth_provider.dart';
+import 'providers/cart_provider.dart';
 import 'screens/auth/auth_gate.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  // Firebase chỉ dùng cho "Đăng nhập bằng Google". Dữ liệu lưu ở SQL Server qua API.
+  try {
+    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  } catch (e) {
+    debugPrint('Firebase init lỗi (chỉ ảnh hưởng đăng nhập Google): $e');
+  }
+
   runApp(
-    ChangeNotifierProvider(
-      create: (_) => GroupProvider(),
-      child: const MyApp(),
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AuthProvider()..init()),
+        ChangeNotifierProvider(create: (_) => CartProvider()),
+      ],
+      child: const QLChiTieuNhomApp(),
     ),
   );
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class QLChiTieuNhomApp extends StatelessWidget {
+  const QLChiTieuNhomApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Quản lý chi tiêu nhóm',
+      title: 'QL Chi Tiêu Nhóm',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
+      locale: const Locale('vi'),
+      supportedLocales: const [Locale('vi'), Locale('en')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       home: const AuthGate(),
     );
   }

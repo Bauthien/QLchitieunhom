@@ -1,0 +1,36 @@
+namespace QLChiTieuNhom.Api.Models;
+
+/// <summary>Hai vai trò của hệ thống.</summary>
+public static class Roles
+{
+    public const string Admin = "Admin";
+    public const string Member = "Member";
+    public static readonly string[] All = [Admin, Member];
+}
+
+/// <summary>Bảng Users: tài khoản người dùng.</summary>
+public class User
+{
+    public int Id { get; set; }
+    public string FullName { get; set; } = "";
+    public string Email { get; set; } = "";
+    /// <summary>Null nếu tài khoản chỉ đăng nhập bằng Google.</summary>
+    public string? PasswordHash { get; set; }
+    public string? Phone { get; set; }
+    public string? Address { get; set; }
+    public string? AvatarUrl { get; set; }
+    public string Role { get; set; } = Roles.Member;
+    public bool IsEmailVerified { get; set; }
+    public bool IsLocked { get; set; }
+    /// <summary>local | google</summary>
+    public string Provider { get; set; } = "local";
+
+    // Mã OTP dùng cho xác thực email / quên mật khẩu
+    public string? OtpCode { get; set; }
+    public string? OtpPurpose { get; set; }
+    public DateTime? OtpExpiresAt { get; set; }
+
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+
+    public ICollection<Order> Orders { get; set; } = [];
+}

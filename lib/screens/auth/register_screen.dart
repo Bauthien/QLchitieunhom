@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../../services/auth_service.dart';
+import '../../core/utils/validators.dart';
+import '../../providers/auth_provider.dart';
+import '../../widgets/common.dart';
+import 'auth_layout.dart';
+import 'verify_email_screen.dart';
 
+/// [CHỨC NĂNG] Đăng ký người dùng -> chuyển sang xác thực email bằng OTP.
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
@@ -10,40 +16,38 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _nameCtrl = TextEditingController();
-  final _emailCtrl = TextEditingController();
-  final _passCtrl = TextEditingController();
-  final _confirmCtrl = TextEditingController();
-  bool _hidePass = true;
+  final _form = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _email = TextEditingController();
+  final _phone = TextEditingController();
+  final _password = TextEditingController();
+  final _confirm = TextEditingController();
   bool _loading = false;
 
   @override
   void dispose() {
-    _nameCtrl.dispose();
-    _emailCtrl.dispose();
-    _passCtrl.dispose();
-    _confirmCtrl.dispose();
+    for (final c in [_name, _email, _phone, _password, _confirm]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  Future<void> _register() async {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> _submit() async {
+    if (!_form.currentState!.validate()) return;
     setState(() => _loading = true);
     try {
-      await AuthService().register(
-        name: _nameCtrl.text.trim(),
-        email: _emailCtrl.text.trim(),
-        password: _passCtrl.text,
-      );
+      final demoOtp = await context.read<AuthProvider>().register(
+            fullName: _name.text,
+            email: _email.text,
+            password: _password.text,
+            phone: _phone.text.trim().isEmpty ? null : _phone.text.trim(),
+          );
       if (!mounted) return;
-      // Đăng ký xong Firebase tự đăng nhập, quay về để AuthGate chuyển trang
-      Navigator.pop(context);
+      Navigator.pushReplacement(context, MaterialPageRoute(
+        builder: (_) => VerifyEmailScreen(email: _email.text.trim().toLowerCase(), demoOtp: demoOtp),
+      ));
     } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AuthService.errorMessage(e))),
-      );
+      if (mounted) showSnack(context, e.toString(), error: true);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -51,92 +55,51 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Đăng ký tài khoản')),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextFormField(
-                    controller: _nameCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Họ và tên',
-                      prefixIcon: Icon(Icons.person_outline),
-                    ),
-                    validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Vui lòng nhập họ tên'
-                        : null,
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _emailCtrl,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(
-                      labelText: 'Email',
-                      prefixIcon: Icon(Icons.email_outlined),
-                    ),
-                    validator: (v) {
-                      if (v == null || v.trim().isEmpty) {
-                        return 'Vui lòng nhập email';
-                      }
-                      if (!v.contains('@')) return 'Email không hợp lệ';
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _passCtrl,
-                    obscureText: _hidePass,
-                    decoration: InputDecoration(
-                      labelText: 'Mật khẩu',
-                      prefixIcon: const Icon(Icons.lock_outline),
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          _hidePass ? Icons.visibility_off : Icons.visibility,
-                        ),
-                        onPressed: () => setState(() => _hidePass = !_hidePass),
-                      ),
-                    ),
-                    validator: (v) {
-                      if (v == null || v.isEmpty) {
-                        return 'Vui lòng nhập mật khẩu';
-                      }
-                      if (v.length < 6) return 'Mật khẩu tối thiểu 6 ký tự';
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _confirmCtrl,
-                    obscureText: _hidePass,
-                    decoration: const InputDecoration(
-                      labelText: 'Nhập lại mật khẩu',
-                      prefixIcon: Icon(Icons.lock_reset),
-                    ),
-                    validator: (v) =>
-                        v != _passCtrl.text ? 'Mật khẩu không khớp' : null,
-                  ),
-                  const SizedBox(height: 24),
-                  ElevatedButton(
-                    onPressed: _loading ? null : _register,
-                    child: _loading
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Text('Đăng ký'),
-                  ),
-                ],
-              ),
-            ),
+    return AuthLayout(
+      title: 'Tạo tài khoản',
+      subtitle: 'Chỉ mất 1 phút để bắt đầu mua chung cùng nhóm',
+      showBack: true,
+      child: Form(
+        key: _form,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          TextFormField(
+            controller: _name,
+            textInputAction: TextInputAction.next,
+            textCapitalization: TextCapitalization.words,
+            validator: (v) => Validators.required(v, 'họ tên'),
+            decoration: const InputDecoration(labelText: 'Họ và tên', prefixIcon: Icon(Icons.badge_outlined)),
           ),
-        ),
+          const SizedBox(height: 14),
+          TextFormField(
+            controller: _email,
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.next,
+            validator: Validators.email,
+            decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.mail_outline_rounded)),
+          ),
+          const SizedBox(height: 14),
+          TextFormField(
+            controller: _phone,
+            keyboardType: TextInputType.phone,
+            textInputAction: TextInputAction.next,
+            validator: (v) => Validators.phone(v, required: false),
+            decoration: const InputDecoration(labelText: 'Số điện thoại (không bắt buộc)', prefixIcon: Icon(Icons.phone_outlined)),
+          ),
+          const SizedBox(height: 14),
+          PasswordField(controller: _password, validator: Validators.password),
+          const SizedBox(height: 14),
+          PasswordField(
+            controller: _confirm,
+            label: 'Nhập lại mật khẩu',
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _submit(),
+            validator: (v) => v != _password.text ? 'Mật khẩu nhập lại không khớp' : null,
+          ),
+          const SizedBox(height: 22),
+          PrimaryButton(label: 'Đăng ký', icon: Icons.person_add_alt_1_rounded, loading: _loading, onPressed: _submit),
+          const SizedBox(height: 10),
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Đã có tài khoản? Đăng nhập')),
+        ]),
       ),
     );
   }

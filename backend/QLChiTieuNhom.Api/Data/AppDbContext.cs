@@ -1,0 +1,101 @@
+using Microsoft.EntityFrameworkCore;
+using QLChiTieuNhom.Api.Models;
+
+namespace QLChiTieuNhom.Api.Data;
+
+public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+{
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Category> Categories => Set<Category>();
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<CartItem> CartItems => Set<CartItem>();
+    public DbSet<Group> Groups => Set<Group>();
+    public DbSet<GroupMember> GroupMembers => Set<GroupMember>();
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+
+    protected override void OnModelCreating(ModelBuilder b)
+    {
+        // Collation không phân biệt hoa thường và dấu (vẫn lưu tiếng Việt Unicode):
+        // tìm "ca phe" vẫn ra "Cà phê".
+        b.UseCollation("Latin1_General_100_CI_AI");
+
+        b.Entity<User>(e =>
+        {
+            e.HasIndex(x => x.Email).IsUnique();
+            e.Property(x => x.FullName).HasMaxLength(100).IsRequired();
+            e.Property(x => x.Email).HasMaxLength(150).IsRequired();
+            e.Property(x => x.Phone).HasMaxLength(20);
+            e.Property(x => x.Address).HasMaxLength(300);
+            e.Property(x => x.Role).HasMaxLength(20);
+            e.Property(x => x.Provider).HasMaxLength(20);
+            e.Property(x => x.OtpCode).HasMaxLength(10);
+            e.Property(x => x.OtpPurpose).HasMaxLength(20);
+        });
+
+        b.Entity<Category>(e =>
+        {
+            e.HasIndex(x => x.Name).IsUnique();
+            e.Property(x => x.Name).HasMaxLength(100).IsRequired();
+            e.Property(x => x.Description).HasMaxLength(500);
+        });
+
+        b.Entity<Product>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Unit).HasMaxLength(30);
+            e.Property(x => x.Price).HasPrecision(18, 0);
+            // Không cho xóa danh mục khi còn sản phẩm (kiểm tra ở API + khóa ngoại)
+            e.HasOne(x => x.Category).WithMany(c => c.Products)
+             .HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<CartItem>(e =>
+        {
+            e.HasIndex(x => new { x.UserId, x.ProductId }).IsUnique();
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<Group>(e =>
+        {
+            e.HasIndex(x => x.InviteCode).IsUnique();
+            e.Property(x => x.Name).HasMaxLength(100).IsRequired();
+            e.Property(x => x.InviteCode).HasMaxLength(10);
+            e.Property(x => x.MonthlyBudget).HasPrecision(18, 0);
+            e.HasOne(x => x.Owner).WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<GroupMember>(e =>
+        {
+            e.HasKey(x => new { x.GroupId, x.UserId });
+            e.HasOne(x => x.Group).WithMany(g => g.Members).HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<Order>(e =>
+        {
+            e.HasIndex(x => x.Code).IsUnique();
+            e.Property(x => x.Code).HasMaxLength(20);
+            e.Property(x => x.ReceiverName).HasMaxLength(100);
+            e.Property(x => x.Phone).HasMaxLength(20);
+            e.Property(x => x.Address).HasMaxLength(300);
+            e.Property(x => x.Note).HasMaxLength(500);
+            e.Property(x => x.Status).HasMaxLength(20);
+            e.Property(x => x.PaymentMethod).HasMaxLength(20);
+            e.Property(x => x.TotalAmount).HasPrecision(18, 0);
+            e.HasOne(x => x.User).WithMany(u => u.Orders).HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            // Xóa nhóm thì đơn hàng vẫn giữ, chỉ bỏ liên kết nhóm
+            e.HasOne(x => x.Group).WithMany(g => g.Orders).HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<OrderItem>(e =>
+        {
+            e.Property(x => x.ProductName).HasMaxLength(200);
+            e.Property(x => x.UnitPrice).HasPrecision(18, 0);
+            e.HasOne(x => x.Order).WithMany(o => o.Items).HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
+            // Không cho xóa sản phẩm đã nằm trong đơn hàng
+            e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+}
