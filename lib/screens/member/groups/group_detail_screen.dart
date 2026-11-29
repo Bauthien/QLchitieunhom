@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/network/realtime_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/validators.dart';
@@ -11,6 +14,7 @@ import '../../../widgets/common.dart';
 import '../../../widgets/pagination_bar.dart';
 import '../../shared/order_detail_screen.dart';
 import '../orders/my_orders_screen.dart';
+import 'group_fund_screen.dart';
 
 /// [MEMBER] Chi tiết nhóm: thống kê chi tiêu theo tháng, theo danh mục (biểu đồ),
 /// theo thành viên (ai đã chi bao nhiêu, cần đóng thêm/được nhận lại bao nhiêu).
@@ -26,19 +30,52 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
   final _service = GroupService();
   late Future<GroupDetail> _future;
   late Future<Paged<Order>> _orders;
+  GroupFund? _fund;
   int _orderPage = 1;
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
+  StreamSubscription<RealtimeEvent>? _realtime;
 
   @override
   void initState() {
     super.initState();
     _load();
+    // Realtime: thành viên khác đặt hàng cho nhóm, nạp quỹ, trưởng nhóm đổi ngân sách... thì trang tự cập nhật
+    RealtimeService.instance.watchGroup(widget.groupId);
+    _realtime = RealtimeService.instance.events.where((e) => e.touchesGroup(widget.groupId)).listen((_) {
+      if (mounted) setState(_load);
+    });
+  }
+
+  @override
+  void dispose() {
+    _realtime?.cancel();
+    super.dispose();
   }
 
   void _load() {
     _future = _service.detail(widget.groupId, month: _month.month, year: _month.year);
     _loadOrders();
+    _service.fund(widget.groupId, page: 1).then((f) {
+      if (mounted) setState(() => _fund = f);
+    }).catchError((_) {});
   }
+
+  Future<void> _openFund() async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => GroupFundScreen(groupId: widget.groupId)));
+    if (mounted) setState(_load);
+  }
+
+  Widget _fundCard(GroupDetail g) => FundSummaryCard(
+        balance: _fund?.balance ?? g.fundBalance,
+        contributed: _fund?.contributedThisMonth ?? 0,
+        target: _fund?.monthlyTarget ?? g.monthlyBudget,
+        onOpen: _openFund,
+        onTopUp: () async {
+          if (await GroupFundScreen.startTopUp(context, groupId: widget.groupId, suggested: _fund?.sharePerMember ?? 0) && mounted) {
+            setState(_load);
+          }
+        },
+      );
 
   void _loadOrders() =>
       _orders = _service.orders(widget.groupId, month: _month.month, year: _month.year, page: _orderPage);
@@ -160,6 +197,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                         maxWidth: 960,
                         child: ListView(padding: const EdgeInsets.all(16), children: [
                           _inviteCard(g),
+                          const SizedBox(height: 12),
+                          _fundCard(g),
                           const SizedBox(height: 12),
                           _monthPicker(),
                           const SizedBox(height: 12),

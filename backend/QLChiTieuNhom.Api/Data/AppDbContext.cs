@@ -13,6 +13,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<GroupMember> GroupMembers => Set<GroupMember>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+    public DbSet<GroupFundTransaction> GroupFundTransactions => Set<GroupFundTransaction>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -63,6 +64,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.Name).HasMaxLength(100).IsRequired();
             e.Property(x => x.InviteCode).HasMaxLength(10);
             e.Property(x => x.MonthlyBudget).HasPrecision(18, 0);
+            e.Property(x => x.FundBalance).HasPrecision(18, 0);
             e.HasOne(x => x.Owner).WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -84,9 +86,29 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.Status).HasMaxLength(20);
             e.Property(x => x.PaymentMethod).HasMaxLength(20);
             e.Property(x => x.TotalAmount).HasPrecision(18, 0);
+            e.Property(x => x.CancelReason).HasMaxLength(500);
+            e.Property(x => x.CancelledBy).HasMaxLength(20);
+            e.Property(x => x.ReturnStatus).HasMaxLength(20);
+            e.Property(x => x.ReturnReason).HasMaxLength(500);
+            e.Property(x => x.ReturnImages).HasMaxLength(1000);
+            e.Property(x => x.ReturnNote).HasMaxLength(500);
+            e.Property(x => x.RefundStatus).HasMaxLength(20);
+            e.Property(x => x.RefundAmount).HasPrecision(18, 0);
             e.HasOne(x => x.User).WithMany(u => u.Orders).HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
             // Xóa nhóm thì đơn hàng vẫn giữ, chỉ bỏ liên kết nhóm
             e.HasOne(x => x.Group).WithMany(g => g.Orders).HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<GroupFundTransaction>(e =>
+        {
+            e.HasIndex(x => x.Code).IsUnique();
+            e.Property(x => x.Code).HasMaxLength(20);
+            e.Property(x => x.Type).HasMaxLength(20);
+            e.Property(x => x.Status).HasMaxLength(20);
+            e.Property(x => x.Note).HasMaxLength(300);
+            e.Property(x => x.Amount).HasPrecision(18, 0);
+            e.HasOne(x => x.Group).WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
         });
 
         b.Entity<OrderItem>(e =>

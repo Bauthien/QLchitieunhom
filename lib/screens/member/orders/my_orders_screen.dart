@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/network/realtime_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../data/models/models.dart';
@@ -25,15 +26,21 @@ class MyOrdersScreenState extends State<MyOrdersScreen> {
   late Future<Paged<Order>> _future;
   String? _status;
   int _page = 1;
+  StreamSubscription<RealtimeEvent>? _realtime;
 
   @override
   void initState() {
     super.initState();
     _load();
+    // Đơn của mình đổi trạng thái (admin xác nhận, giao hàng...) thì danh sách cập nhật ngay
+    _realtime = RealtimeService.instance.events.where((e) => e.isOrder).listen((_) {
+      if (mounted) reload();
+    });
   }
 
   @override
   void dispose() {
+    _realtime?.cancel();
     _debounce?.cancel();
     _search.dispose();
     super.dispose();
@@ -114,11 +121,20 @@ class MyOrdersScreenState extends State<MyOrdersScreen> {
 class StatusFilterBar extends StatelessWidget {
   final String? selected;
   final ValueChanged<String?> onChanged;
-  const StatusFilterBar({super.key, required this.selected, required this.onChanged});
+  /// Thêm chip lọc riêng (admin: "Yêu cầu trả hàng", "Chờ hoàn tiền"): (mã, nhãn).
+  final List<(String, String)> extra;
+  /// Số hiện cạnh nhãn chip (VD: số đơn chờ xác nhận).
+  final Map<String, int> counts;
+  const StatusFilterBar({super.key, required this.selected, required this.onChanged, this.extra = const [], this.counts = const {}});
 
   @override
   Widget build(BuildContext context) {
-    const statuses = [null, 'Pending', 'Confirmed', 'Shipping', 'Completed', 'Cancelled'];
+    final statuses = <String?>[null, 'Pending', 'Confirmed', 'Shipping', 'Completed', 'Cancelled', 'Returned', ...extra.map((e) => e.$1)];
+    String label(String s) {
+      final base = extra.where((e) => e.$1 == s).map((e) => e.$2).firstOrNull ?? OrderStatusInfo.of(s).label;
+      final n = counts[s] ?? 0;
+      return n > 0 ? '$base ($n)' : base;
+    }
     return SizedBox(
       height: 52,
       child: ListView.separated(
@@ -130,7 +146,7 @@ class StatusFilterBar extends StatelessWidget {
           final s = statuses[i];
           return Center(
             child: FilterPill(
-              label: s == null ? 'Tất cả' : OrderStatusInfo.of(s).label,
+              label: s == null ? 'Tất cả' : label(s),
               selected: selected == s,
               onTap: () => onChanged(s),
             ),
@@ -190,7 +206,16 @@ class OrderCard extends StatelessWidget {
               Text(Fmt.money(o.totalAmount), style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.accent, fontSize: 16)),
             ]),
             const SizedBox(height: 4),
-            Text(Fmt.dateTime(o.createdAt), style: const TextStyle(fontSize: 12, color: AppColors.textHint)),
+            Row(children: [
+              Text(Fmt.dateTime(o.createdAt), style: const TextStyle(fontSize: 12, color: AppColors.textHint)),
+              const Spacer(),
+              if (o.returnStatus == 'Requested')
+                const Pill(text: 'Yêu cầu trả hàng', color: AppColors.warning, icon: Icons.assignment_return_rounded)
+              else if (o.refundStatus == 'Pending')
+                const Pill(text: 'Chờ hoàn tiền', color: AppColors.warning, icon: Icons.currency_exchange_rounded)
+              else if (o.refundStatus == 'Refunded')
+                const Pill(text: 'Đã hoàn tiền', color: AppColors.success, icon: Icons.currency_exchange_rounded),
+            ]),
           ]),
         ),
       ),

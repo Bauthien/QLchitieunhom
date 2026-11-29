@@ -1,9 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/network/realtime_service.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/formatters.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/cart_provider.dart';
 import '../../widgets/common.dart';
+import '../shared/order_detail_screen.dart';
 import '../shared/profile_screen.dart';
 import 'cart/cart_screen.dart';
 import 'groups/group_list_screen.dart';
@@ -29,11 +35,40 @@ class _MemberShellState extends State<MemberShell> {
   int _index = 0;
   final _ordersKey = GlobalKey<MyOrdersScreenState>();
   final _groupsKey = GlobalKey<GroupListScreenState>();
+  StreamSubscription<RealtimeEvent>? _realtime;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => context.read<CartProvider>().load().catchError((_) {}));
+    // Realtime: shop xử lý đơn của mình (xác nhận, giao, duyệt trả hàng, hoàn tiền) thì báo ngay
+    _realtime = RealtimeService.instance.events.where((e) => e.isOrder).listen((e) {
+      if (!mounted || e.userId != context.read<AuthProvider>().user?.id) return;
+      final text = switch (e.action) {
+        'status' => 'Đơn ${e.orderCode}: ${OrderStatusInfo.of(e.status ?? '').label}',
+        'return-approved' => 'Shop đã chấp nhận trả hàng đơn ${e.orderCode}',
+        'return-rejected' => 'Shop từ chối trả hàng đơn ${e.orderCode}',
+        'refunded' => 'Shop đã hoàn tiền đơn ${e.orderCode}',
+        _ => null,
+      };
+      if (text == null) return;
+      _groupsKey.currentState?.reload();
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(text),
+        backgroundColor: AppColors.navy,
+        action: SnackBarAction(
+          label: 'Xem',
+          textColor: Colors.white,
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: e.orderId!))),
+        ),
+      ));
+    });
+  }
+
+  @override
+  void dispose() {
+    _realtime?.cancel();
+    super.dispose();
   }
 
   void _select(int i) {

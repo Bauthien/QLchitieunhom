@@ -23,11 +23,17 @@ public class PaymentQrService(IConfiguration config)
             return new { method = order.PaymentMethod, qrData = url, amount, content, provider = "VNPay Sandbox (giả lập)" };
         }
 
+        return BuildTransfer(amount, content, order.PaymentMethod);
+    }
+
+    /// <summary>Thông tin chuyển khoản VietQR (dùng cho thanh toán đơn và nạp quỹ nhóm).</summary>
+    public object BuildTransfer(long amount, string content, string method = PaymentMethods.VietQr)
+    {
         var bin = config["Payment:BankBin"] ?? "970436";
         var acc = config["Payment:AccountNo"] ?? "1234567890";
         return new
         {
-            method = order.PaymentMethod,
+            method,
             qrData = BuildVietQr(bin, acc, amount, content),
             amount,
             content,

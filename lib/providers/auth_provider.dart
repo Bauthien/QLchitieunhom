@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/network/api_client.dart';
+import '../core/network/realtime_service.dart';
 import '../data/local/local_db.dart';
 import '../data/models/models.dart';
 import '../data/services/auth_service.dart';
@@ -32,6 +33,7 @@ class AuthProvider extends ChangeNotifier {
       ApiClient.instance.token = token;
       try {
         _user = await _service.me();
+        RealtimeService.instance.connect(token);
       } catch (_) {
         ApiClient.instance.token = null;
         await prefs.remove(_tokenKey);
@@ -46,6 +48,7 @@ class AuthProvider extends ChangeNotifier {
     _user = s.user;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_tokenKey, s.token);
+    RealtimeService.instance.connect(s.token);
     notifyListeners();
   }
 
@@ -87,6 +90,7 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    RealtimeService.instance.disconnect();
     ApiClient.instance.token = null;
     _user = null;
     final prefs = await SharedPreferences.getInstance();

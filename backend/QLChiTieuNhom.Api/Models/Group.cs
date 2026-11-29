@@ -9,6 +9,8 @@ public class Group
     public string InviteCode { get; set; } = "";
     /// <summary>Ngân sách chi tiêu mỗi tháng của nhóm (0 = không giới hạn).</summary>
     public decimal MonthlyBudget { get; set; }
+    /// <summary>Số dư quỹ chung của nhóm (thành viên nạp vào, đơn "Thanh toán bằng quỹ nhóm" trừ ra).</summary>
+    public decimal FundBalance { get; set; }
     public int OwnerId { get; set; }
     public User? Owner { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.Now;
@@ -25,4 +27,31 @@ public class GroupMember
     public int UserId { get; set; }
     public User? User { get; set; }
     public DateTime JoinedAt { get; set; } = DateTime.Now;
+}
+
+public static class FundTxType
+{
+    public const string TopUp = "TopUp";       // thành viên nạp quỹ
+    public const string Payment = "Payment";   // trả đơn hàng bằng quỹ
+    public const string Refund = "Refund";     // đơn bị hủy / trả hàng: tiền quay lại quỹ
+}
+
+/// <summary>Bảng GroupFundTransactions: lịch sử thu chi của quỹ nhóm.</summary>
+public class GroupFundTransaction
+{
+    public int Id { get; set; }
+    public string Code { get; set; } = "";
+    public int GroupId { get; set; }
+    public Group? Group { get; set; }
+    public int UserId { get; set; }
+    public User? User { get; set; }
+    public string Type { get; set; } = FundTxType.TopUp;
+    /// <summary>Luôn là số dương; Type cho biết cộng hay trừ quỹ.</summary>
+    public decimal Amount { get; set; }
+    /// <summary>Pending (chờ chuyển khoản) / Completed</summary>
+    public string Status { get; set; } = "Completed";
+    public int? OrderId { get; set; }
+    public string? Note { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public DateTime? CompletedAt { get; set; }
 }

@@ -43,6 +43,8 @@ class OrderStatusInfo {
         return const OrderStatusInfo('Hoàn thành', AppColors.success, Icons.verified_rounded);
       case 'Cancelled':
         return const OrderStatusInfo('Đã hủy', AppColors.danger, Icons.cancel_rounded);
+      case 'Returned':
+        return const OrderStatusInfo('Đã trả hàng', AppColors.textSecondary, Icons.assignment_return_rounded);
     }
     return OrderStatusInfo(status, AppColors.textSecondary, Icons.help_outline);
   }
@@ -60,7 +62,24 @@ class PaymentMethodInfo {
     PaymentMethodInfo('COD', 'Thanh toán khi nhận hàng', 'Trả tiền mặt khi nhận hàng', Icons.payments_rounded),
     PaymentMethodInfo('VIETQR', 'Chuyển khoản VietQR', 'Quét mã QR bằng app ngân hàng', Icons.qr_code_2_rounded),
     PaymentMethodInfo('VNPAY', 'Ví VNPay', 'Thanh toán qua cổng VNPay (sandbox)', Icons.account_balance_wallet_rounded),
+    PaymentMethodInfo('FUND', 'Quỹ nhóm', 'Trừ tiền từ quỹ chung của nhóm', Icons.savings_rounded),
   ];
 
   static PaymentMethodInfo of(String code) => all.firstWhere((m) => m.code == code, orElse: () => all.first);
+}
+
+/// Nhãn trạng thái trả hàng / hoàn tiền.
+class AfterSaleInfo {
+  static (String, Color) returnStatus(String s) => switch (s) {
+        'Requested' => ('Chờ shop duyệt', AppColors.warning),
+        'Approved' => ('Đã chấp nhận trả hàng', AppColors.success),
+        'Rejected' => ('Bị từ chối', AppColors.danger),
+        _ => (s, AppColors.textSecondary),
+      };
+
+  static (String, Color) refundStatus(String s) => switch (s) {
+        'Pending' => ('Đang chờ hoàn tiền', AppColors.warning),
+        'Refunded' => ('Đã hoàn tiền', AppColors.success),
+        _ => (s, AppColors.textSecondary),
+      };
 }

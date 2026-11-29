@@ -58,7 +58,8 @@ class ApiClient {
   Future<dynamic> delete(String path) => _send(() => http.delete(_uri(path), headers: _headers));
 
   /// Gửi form có file ảnh (multipart/form-data) - dùng cho thêm/sửa danh mục, sản phẩm.
-  Future<dynamic> multipart(String method, String path, Map<String, String> fields, {XFile? image}) {
+  /// [images]: nhiều ảnh cùng tên trường "images" (ví dụ ảnh minh chứng trả hàng).
+  Future<dynamic> multipart(String method, String path, Map<String, String> fields, {XFile? image, List<XFile> images = const []}) {
     return _send(() async {
       final req = http.MultipartRequest(method, _uri(path));
       if (token != null) req.headers['Authorization'] = 'Bearer $token';
@@ -66,6 +67,9 @@ class ApiClient {
       if (image != null) {
         final bytes = await image.readAsBytes();
         req.files.add(http.MultipartFile.fromBytes('image', bytes, filename: image.name));
+      }
+      for (final img in images) {
+        req.files.add(http.MultipartFile.fromBytes('images', await img.readAsBytes(), filename: img.name));
       }
       return http.Response.fromStream(await req.send());
     });

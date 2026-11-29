@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/network/realtime_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/common.dart';
+import '../shared/order_detail_screen.dart';
 import '../shared/profile_screen.dart';
 import 'categories/category_list_screen.dart';
 import 'dashboard/dashboard_screen.dart';
@@ -29,6 +33,39 @@ class _AdminShellState extends State<AdminShell> {
   int _index = 0;
   final _dashKey = GlobalKey<DashboardScreenState>();
   final _ordersKey = GlobalKey<AdminOrderListScreenState>();
+  StreamSubscription<RealtimeEvent>? _realtime;
+
+  @override
+  void initState() {
+    super.initState();
+    // Realtime: báo ngay cho Admin khi có đơn mới, khách hủy đơn hoặc yêu cầu trả hàng
+    _realtime = RealtimeService.instance.events.where((e) => e.isOrder).listen((e) {
+      final text = switch (e.action) {
+        'created' => 'Có đơn hàng mới ${e.orderCode}',
+        'return-requested' => 'Khách yêu cầu trả hàng đơn ${e.orderCode}',
+        'paid' => 'Đơn ${e.orderCode} vừa được thanh toán',
+        _ => null,
+      };
+      if (text == null || !mounted) return;
+      _dashKey.currentState?.reload();
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(text),
+        backgroundColor: AppColors.navy,
+        action: SnackBarAction(
+          label: 'Xem',
+          textColor: Colors.white,
+          onPressed: () => Navigator.push(
+              context, MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: e.orderId!, isAdmin: true))),
+        ),
+      ));
+    });
+  }
+
+  @override
+  void dispose() {
+    _realtime?.cancel();
+    super.dispose();
+  }
 
   void _select(int i) {
     setState(() => _index = i);

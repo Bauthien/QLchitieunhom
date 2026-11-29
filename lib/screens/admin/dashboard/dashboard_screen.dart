@@ -126,7 +126,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                 child: Text(Fmt.money(s.revenue), style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800)),
               ),
               const SizedBox(height: 4),
-              Text('Từ ${s.orders - (s.byStatus['Cancelled'] ?? 0)} đơn hàng hợp lệ',
+              Text('Từ ${s.orders - (s.byStatus['Cancelled'] ?? 0) - (s.byStatus['Returned'] ?? 0)} đơn hàng hợp lệ',
                   style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12)),
             ]),
           ),
@@ -213,7 +213,7 @@ class DashboardScreenState extends State<DashboardScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Đơn hàng theo trạng thái', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy)),
           const SizedBox(height: 12),
-          for (final st in [...OrderStatusInfo.order, 'Cancelled'])
+          for (final st in [...OrderStatusInfo.order, 'Cancelled', 'Returned'])
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Row(children: [

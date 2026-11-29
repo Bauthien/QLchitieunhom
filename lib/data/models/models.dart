@@ -252,6 +252,21 @@ class Order {
   final DateTime createdAt;
   final int itemCount;
   final List<OrderItem> items;
+  // Hủy đơn
+  final String? cancelReason;
+  final String? cancelledBy; // Customer / Admin
+  // Trả hàng (sau khi nhận hàng)
+  final DateTime? completedAt;
+  final DateTime? returnDeadline;
+  final String? returnStatus; // Requested / Approved / Rejected
+  final String? returnReason;
+  final List<String> returnImages;
+  final DateTime? returnRequestedAt;
+  final String? returnNote;
+  // Hoàn tiền
+  final String? refundStatus; // Pending / Refunded
+  final double? refundAmount;
+  final DateTime? refundedAt;
 
   Order({
     required this.id,
@@ -273,9 +288,28 @@ class Order {
     required this.createdAt,
     required this.itemCount,
     required this.items,
+    this.cancelReason,
+    this.cancelledBy,
+    this.completedAt,
+    this.returnDeadline,
+    this.returnStatus,
+    this.returnReason,
+    this.returnImages = const [],
+    this.returnRequestedAt,
+    this.returnNote,
+    this.refundStatus,
+    this.refundAmount,
+    this.refundedAt,
   });
 
-  bool get canPayOnline => !isPaid && paymentMethod != 'COD' && status != 'Cancelled';
+  bool get canPayOnline => !isPaid && (paymentMethod == 'VIETQR' || paymentMethod == 'VNPAY') && status != 'Cancelled';
+
+  /// Khách được hủy khi đơn chưa giao (chờ xác nhận / đã xác nhận).
+  bool get canCustomerCancel => status == 'Pending' || status == 'Confirmed';
+
+  /// Khách được yêu cầu trả hàng: đã nhận hàng, chưa gửi yêu cầu, còn trong hạn.
+  bool get canRequestReturn =>
+      status == 'Completed' && returnStatus == null && returnDeadline != null && DateTime.now().isBefore(returnDeadline!);
 
   factory Order.fromJson(Map<String, dynamic> j) => Order(
         id: j['id'],
@@ -297,6 +331,18 @@ class Order {
         createdAt: _dt(j['createdAt']),
         itemCount: j['itemCount'] ?? 0,
         items: ((j['items'] as List?) ?? []).map((e) => OrderItem.fromJson(e)).toList(),
+        cancelReason: j['cancelReason'],
+        cancelledBy: j['cancelledBy'],
+        completedAt: j['completedAt'] == null ? null : _dt(j['completedAt']),
+        returnDeadline: j['returnDeadline'] == null ? null : _dt(j['returnDeadline']),
+        returnStatus: j['returnStatus'],
+        returnReason: j['returnReason'],
+        returnImages: ((j['returnImages'] as List?) ?? []).cast<String>(),
+        returnRequestedAt: j['returnRequestedAt'] == null ? null : _dt(j['returnRequestedAt']),
+        returnNote: j['returnNote'],
+        refundStatus: j['refundStatus'],
+        refundAmount: j['refundAmount'] == null ? null : _d(j['refundAmount']),
+        refundedAt: j['refundedAt'] == null ? null : _dt(j['refundedAt']),
       );
 }
 
@@ -343,6 +389,7 @@ class GroupSummary {
   final String ownerName;
   final int memberCount;
   final double spentThisMonth;
+  final double fundBalance;
   final bool isOwner;
 
   GroupSummary({
@@ -354,6 +401,7 @@ class GroupSummary {
     required this.ownerName,
     required this.memberCount,
     required this.spentThisMonth,
+    this.fundBalance = 0,
     required this.isOwner,
   });
 
@@ -366,6 +414,7 @@ class GroupSummary {
         ownerName: j['ownerName'] ?? '',
         memberCount: j['memberCount'] ?? 0,
         spentThisMonth: _d(j['spentThisMonth']),
+        fundBalance: _d(j['fundBalance']),
         isOwner: j['isOwner'] ?? false,
       );
 }
@@ -406,6 +455,7 @@ class GroupDetail {
   final String? description;
   final String inviteCode;
   final double monthlyBudget;
+  final double fundBalance;
   final int ownerId;
   final String ownerName;
   final bool isOwner;
@@ -425,6 +475,7 @@ class GroupDetail {
     this.description,
     required this.inviteCode,
     required this.monthlyBudget,
+    this.fundBalance = 0,
     required this.ownerId,
     required this.ownerName,
     required this.isOwner,
@@ -444,6 +495,7 @@ class GroupDetail {
         description: j['description'],
         inviteCode: j['inviteCode'],
         monthlyBudget: _d(j['monthlyBudget']),
+        fundBalance: _d(j['fundBalance']),
         ownerId: j['ownerId'],
         ownerName: j['ownerName'] ?? '',
         isOwner: j['isOwner'] ?? false,
@@ -491,5 +543,105 @@ class AdminStats {
         last7Days: (j['last7Days'] as List)
             .map((e) => (date: _dt(e['date']), revenue: _d(e['revenue']), orders: e['orders'] as int))
             .toList(),
+      );
+}
+
+// ===================== Quỹ nhóm =====================
+
+/// Một dòng thu / chi của quỹ nhóm.
+class FundTransaction {
+  final int id;
+  final String code;
+  final String type; // TopUp / Payment / Refund
+  final double amount;
+  final String status; // Pending / Completed
+  final int? orderId;
+  final String? note;
+  final DateTime createdAt;
+  final DateTime? completedAt;
+  final int userId;
+  final String userName;
+
+  FundTransaction({
+    required this.id,
+    required this.code,
+    required this.type,
+    required this.amount,
+    required this.status,
+    this.orderId,
+    this.note,
+    required this.createdAt,
+    this.completedAt,
+    required this.userId,
+    required this.userName,
+  });
+
+  /// Nạp và hoàn tiền làm tăng quỹ, trả đơn làm giảm quỹ.
+  bool get isIncome => type != 'Payment';
+  bool get isPending => status == 'Pending';
+
+  factory FundTransaction.fromJson(Map<String, dynamic> j) => FundTransaction(
+        id: j['id'],
+        code: j['code'] ?? '',
+        type: j['type'],
+        amount: _d(j['amount']),
+        status: j['status'],
+        orderId: j['orderId'],
+        note: j['note'],
+        createdAt: _dt(j['createdAt']),
+        completedAt: j['completedAt'] == null ? null : _dt(j['completedAt']),
+        userId: j['userId'],
+        userName: j['userName'] ?? '',
+      );
+}
+
+class FundMember {
+  final int userId;
+  final String name;
+  final String? avatarUrl;
+  final double contributed;
+  final double target;
+  FundMember({required this.userId, required this.name, this.avatarUrl, required this.contributed, required this.target});
+
+  factory FundMember.fromJson(Map<String, dynamic> j) => FundMember(
+        userId: j['userId'],
+        name: j['name'] ?? '',
+        avatarUrl: j['avatarUrl'],
+        contributed: _d(j['contributed']),
+        target: _d(j['target']),
+      );
+}
+
+/// Quỹ nhóm: số dư, mục tiêu góp tháng này (= ngân sách tháng), đóng góp từng người, lịch sử.
+class GroupFund {
+  final int groupId;
+  final String groupName;
+  final double balance;
+  final double monthlyTarget;
+  final double contributedThisMonth;
+  final double sharePerMember;
+  final List<FundMember> members;
+  final Paged<FundTransaction> transactions;
+
+  GroupFund({
+    required this.groupId,
+    required this.groupName,
+    required this.balance,
+    required this.monthlyTarget,
+    required this.contributedThisMonth,
+    required this.sharePerMember,
+    required this.members,
+    required this.transactions,
+  });
+
+  factory GroupFund.fromJson(Map<String, dynamic> j) => GroupFund(
+        groupId: j['groupId'],
+        groupName: j['groupName'] ?? '',
+        balance: _d(j['balance']),
+        monthlyTarget: _d(j['monthlyTarget']),
+        contributedThisMonth: _d(j['contributedThisMonth']),
+        sharePerMember: _d(j['sharePerMember']),
+        members: (j['members'] as List).map((e) => FundMember.fromJson(e)).toList(),
+        transactions: Paged.fromJson(j['transactions'], FundTransaction.fromJson),
       );
 }

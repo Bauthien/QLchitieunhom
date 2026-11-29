@@ -33,6 +33,20 @@ class AdminService {
     );
   }
 
-  Future<Order> updateOrderStatus(int id, String status) async =>
-      Order.fromJson(await _api.put('/admin/orders/$id/status', {'status': status}));
+  /// [reason] bắt buộc khi hủy đơn.
+  Future<Order> updateOrderStatus(int id, String status, {String? reason}) async =>
+      Order.fromJson(await _api.put('/admin/orders/$id/status', {'status': status, 'reason': reason}));
+
+  /// Duyệt / từ chối yêu cầu trả hàng.
+  Future<Order> reviewReturn(int id, {required bool approve, String? note}) async =>
+      Order.fromJson(await _api.put('/admin/orders/$id/return', {'approve': approve, 'note': note}));
+
+  /// Xác nhận đã chuyển trả tiền cho khách.
+  Future<Order> confirmRefund(int id) async => Order.fromJson(await _api.post('/admin/orders/$id/refund'));
+
+  /// Số đơn chờ xác nhận / chờ duyệt trả hàng / chờ hoàn tiền.
+  Future<({int pending, int returnRequested, int refundPending})> orderTodo() async {
+    final j = await _api.get('/admin/orders/todo');
+    return (pending: j['pending'] as int, returnRequested: j['returnRequested'] as int, refundPending: j['refundPending'] as int);
+  }
 }

@@ -24,6 +24,22 @@ class GroupService {
   Future<Paged<Order>> orders(int id, {required int month, required int year, int page = 1}) async => Paged.fromJson(
       await _api.get('/groups/$id/orders', query: {'month': month, 'year': year, 'page': page, 'pageSize': 10}), Order.fromJson);
 
+  // ---------- Quỹ nhóm ----------
+  Future<GroupFund> fund(int id, {int page = 1}) async =>
+      GroupFund.fromJson(await _api.get('/groups/$id/fund', query: {'page': page, 'pageSize': 10}));
+
+  /// Tạo lệnh nạp quỹ, trả về giao dịch (chờ chuyển khoản) và mã VietQR.
+  Future<({FundTransaction transaction, PaymentInfo payment})> topUp(int id, num amount) async {
+    final j = await _api.post('/groups/$id/fund/topup', {'amount': amount});
+    return (transaction: FundTransaction.fromJson(j['transaction']), payment: PaymentInfo.fromJson(j['payment']));
+  }
+
+  /// Giả lập ngân hàng báo đã nhận tiền (demo). Trả về số dư quỹ mới.
+  Future<double> simulateTopUp(int id, int txId) async =>
+      ((await _api.post('/groups/$id/fund/topup/$txId/simulate'))['balance'] as num).toDouble();
+
+  Future<void> cancelTopUp(int id, int txId) => _api.delete('/groups/$id/fund/topup/$txId');
+
   Future<void> leave(int id) => _api.post('/groups/$id/leave');
   Future<void> removeMember(int id, int userId) => _api.delete('/groups/$id/members/$userId');
   Future<void> delete(int id) => _api.delete('/groups/$id');

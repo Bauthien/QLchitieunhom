@@ -30,6 +30,13 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
         o.Events = new JwtBearerEvents
         {
+            // SignalR qua WebSocket không gửi được header Authorization: token đi theo query ?access_token=
+            OnMessageReceived = ctx =>
+            {
+                var token = ctx.Request.Query["access_token"];
+                if (!string.IsNullOrEmpty(token) && ctx.HttpContext.Request.Path.StartsWithSegments("/hubs")) ctx.Token = token;
+                return Task.CompletedTask;
+            },
             OnChallenge = async ctx =>
             {
                 ctx.HandleResponse();
@@ -49,6 +56,8 @@ builder.Services.AddAuthorization();
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
 
 builder.Services.AddControllers();
+builder.Services.AddSignalR(); // realtime: đơn hàng, nhóm cập nhật ngay trên mọi máy
+builder.Services.AddScoped<RealtimeNotifier>();
 builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<EmailService>();
 builder.Services.AddScoped<FileStorageService>();
@@ -104,6 +113,7 @@ app.UseAuthentication();
 app.UseMiddleware<CurrentUserMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHub<QLChiTieuNhom.Api.Hubs.AppHub>("/hubs/app");
 app.MapGet("/api", () => Results.Ok(new { app = "QL Chi Tiêu Nhóm API", status = "running" }));
 if (hasWebApp)
 {

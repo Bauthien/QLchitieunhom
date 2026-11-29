@@ -1,3 +1,5 @@
+import 'package:image_picker/image_picker.dart';
+
 import '../../core/network/api_client.dart';
 import '../models/models.dart';
 
@@ -36,7 +38,12 @@ class OrderService {
       Paged.fromJson(await _api.get('/orders', query: {'search': search, 'status': status, 'page': page, 'pageSize': pageSize}), Order.fromJson);
 
   Future<Order> order(int id) async => Order.fromJson(await _api.get('/orders/$id'));
-  Future<Order> cancel(int id) async => Order.fromJson(await _api.post('/orders/$id/cancel'));
+  /// Hủy đơn (chờ xác nhận / đã xác nhận), bắt buộc có lý do.
+  Future<Order> cancel(int id, String reason) async => Order.fromJson(await _api.post('/orders/$id/cancel', {'reason': reason}));
+
+  /// Yêu cầu trả hàng: lý do + 1-3 ảnh.
+  Future<Order> requestReturn(int id, String reason, List<XFile> images) async =>
+      Order.fromJson(await _api.multipart('POST', '/orders/$id/return', {'reason': reason}, images: images));
 
   // ---------- Thanh toán online ----------
   Future<PaymentInfo> paymentInfo(int id) async => PaymentInfo.fromJson(await _api.get('/orders/$id/payment'));

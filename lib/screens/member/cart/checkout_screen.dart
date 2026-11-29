@@ -30,6 +30,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final _note = TextEditingController();
   final _orders = OrderService();
   late Future<List<GroupSummary>> _groups;
+  List<GroupSummary> _groupList = [];
   String _method = 'COD';
   int? _groupId;
   bool _loading = false;
@@ -42,7 +43,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     _phone.text = u.phone ?? '';
     _address.text = u.address ?? '';
     _groups = GroupService().myGroups();
+    _groups
+        .then((g) {
+          if (mounted) setState(() => _groupList = g);
+        })
+        .catchError((_) {});
   }
+
+  GroupSummary? get _group => _groupList.where((g) => g.id == _groupId).firstOrNull;
 
   @override
   void dispose() {
@@ -72,8 +80,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       final messenger = ScaffoldMessenger.of(context);
       // Đóng checkout + giỏ hàng (nếu mở dạng trang riêng), rồi mở trang tiếp theo
       nav.popUntil((r) => r.isFirst);
-      if (order.paymentMethod == 'COD') {
-        messenger.showSnackBar(SnackBar(content: Text('Đặt hàng thành công! Mã đơn: ${order.code}')));
+      if (!order.canPayOnline) {
+        // COD, hoặc đã trả bằng quỹ nhóm
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              order.paymentMethod == 'FUND'
+                  ? 'Đặt hàng thành công! Đã trừ ${Fmt.money(order.totalAmount)} từ quỹ nhóm'
+                  : 'Đặt hàng thành công! Mã đơn: ${order.code}',
+            ),
+          ),
+        );
         nav.push(MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: order.id)));
       } else {
         nav.push(MaterialPageRoute(builder: (_) => PaymentScreen(order: order, openDetailAfter: true)));
@@ -94,93 +111,162 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         key: _form,
         child: ResponsiveCenter(
           maxWidth: 860,
-          child: ListView(padding: const EdgeInsets.all(16), children: [
-            _section('Thông tin nhận hàng', Icons.local_shipping_outlined, Column(children: [
-              TextFormField(
-                controller: _name,
-                validator: (v) => Validators.required(v, 'tên người nhận'),
-                decoration: const InputDecoration(labelText: 'Người nhận', prefixIcon: Icon(Icons.person_outline)),
-              ),
-              const SizedBox(height: 12),
-              // Số điện thoại lấy theo hồ sơ, không sửa ở đây (muốn đổi thì vào Tài khoản > Chỉnh sửa thông tin).
-              // Hồ sơ chưa có số thì cho nhập, server sẽ lưu số này vào hồ sơ.
-              Builder(builder: (context) {
-                final hasPhone = (context.read<AuthProvider>().user?.phone ?? '').isNotEmpty;
-                return TextFormField(
-                  controller: _phone,
-                  readOnly: hasPhone,
-                  keyboardType: TextInputType.phone,
-                  validator: Validators.phone,
-                  decoration: InputDecoration(
-                    labelText: 'Số điện thoại',
-                    prefixIcon: const Icon(Icons.phone_outlined),
-                    suffixIcon: hasPhone ? const Icon(Icons.lock_outline_rounded, size: 18) : null,
-                    helperText: hasPhone
-                        ? 'Theo hồ sơ của bạn. Đổi số trong Tài khoản > Chỉnh sửa thông tin'
-                        : 'Số này sẽ được lưu vào hồ sơ của bạn',
-                  ),
-                );
-              }),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _address,
-                maxLines: 2,
-                validator: (v) => Validators.required(v, 'địa chỉ'),
-                decoration: const InputDecoration(
-                  labelText: 'Địa chỉ nhận hàng',
-                  prefixIcon: Icon(Icons.location_on_outlined),
-                  helperText: 'Lấy từ hồ sơ, có thể sửa cho đơn này',
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _note,
-                decoration: const InputDecoration(labelText: 'Ghi chú (không bắt buộc)', prefixIcon: Icon(Icons.sticky_note_2_outlined)),
-              ),
-            ])),
-            const SizedBox(height: 14),
-            _section('Tính vào chi tiêu nhóm', Icons.groups_outlined, FutureBuilder<List<GroupSummary>>(
-              future: _groups,
-              builder: (context, snap) {
-                final groups = snap.data ?? [];
-                return DropdownButtonFormField<int?>(
-                  initialValue: _groupId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(prefixIcon: Icon(Icons.account_balance_wallet_outlined)),
-                  items: [
-                    const DropdownMenuItem(value: null, child: Text('Chi tiêu cá nhân (không thuộc nhóm)')),
-                    for (final g in groups) DropdownMenuItem(value: g.id, child: Text(g.name, overflow: TextOverflow.ellipsis)),
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              _section(
+                'Thông tin nhận hàng',
+                Icons.local_shipping_outlined,
+                Column(
+                  children: [
+                    TextFormField(
+                      controller: _name,
+                      validator: (v) => Validators.required(v, 'tên người nhận'),
+                      decoration: const InputDecoration(labelText: 'Người nhận', prefixIcon: Icon(Icons.person_outline)),
+                    ),
+                    const SizedBox(height: 12),
+                    // Số điện thoại lấy theo hồ sơ, không sửa ở đây (muốn đổi thì vào Tài khoản > Chỉnh sửa thông tin).
+                    // Hồ sơ chưa có số thì cho nhập, server sẽ lưu số này vào hồ sơ.
+                    Builder(
+                      builder: (context) {
+                        final hasPhone = (context.read<AuthProvider>().user?.phone ?? '').isNotEmpty;
+                        return TextFormField(
+                          controller: _phone,
+                          readOnly: hasPhone,
+                          keyboardType: TextInputType.phone,
+                          validator: Validators.phone,
+                          decoration: InputDecoration(
+                            labelText: 'Số điện thoại',
+                            prefixIcon: const Icon(Icons.phone_outlined),
+                            suffixIcon: hasPhone ? const Icon(Icons.lock_outline_rounded, size: 18) : null,
+                            helperText: hasPhone
+                                ? 'Theo hồ sơ của bạn. Đổi số trong Tài khoản > Chỉnh sửa thông tin'
+                                : 'Số này sẽ được lưu vào hồ sơ của bạn',
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _address,
+                      maxLines: 2,
+                      validator: (v) => Validators.required(v, 'địa chỉ'),
+                      decoration: const InputDecoration(
+                        labelText: 'Địa chỉ nhận hàng',
+                        prefixIcon: Icon(Icons.location_on_outlined),
+                        helperText: 'Lấy từ hồ sơ, có thể sửa cho đơn này',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _note,
+                      decoration: const InputDecoration(
+                        labelText: 'Ghi chú (không bắt buộc)',
+                        prefixIcon: Icon(Icons.sticky_note_2_outlined),
+                      ),
+                    ),
                   ],
-                  onChanged: (v) => setState(() => _groupId = v),
-                );
-              },
-            )),
-            const SizedBox(height: 14),
-            _section('Phương thức thanh toán', Icons.payments_outlined, Column(children: [
-              for (final m in PaymentMethodInfo.all) _PaymentOption(
-                info: m,
-                selected: _method == m.code,
-                onTap: () => setState(() => _method = m.code),
-              ),
-            ])),
-            const SizedBox(height: 14),
-            _section('Đơn hàng (${cart.totalQuantity} sản phẩm)', Icons.receipt_long_outlined, Column(children: [
-              for (final i in cart.items)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Row(children: [
-                    AppImage(url: i.imageUrl, seed: i.productName, icon: productIcon(i.productName), width: 44, height: 44, radius: BorderRadius.circular(8)),
-                    const SizedBox(width: 10),
-                    Expanded(child: Text('${i.productName} × ${i.quantity}', maxLines: 2, overflow: TextOverflow.ellipsis)),
-                    Text(Fmt.money(i.lineTotal), style: const TextStyle(fontWeight: FontWeight.w600)),
-                  ]),
                 ),
-              const Divider(height: 24),
-              _line('Tạm tính', Fmt.money(cart.totalAmount)),
-              _line('Phí giao hàng', 'Miễn phí'),
-            ])),
-            const SizedBox(height: 90),
-          ]),
+              ),
+              const SizedBox(height: 14),
+              _section(
+                'Tính vào chi tiêu nhóm',
+                Icons.groups_outlined,
+                FutureBuilder<List<GroupSummary>>(
+                  future: _groups,
+                  builder: (context, snap) {
+                    final groups = snap.data ?? [];
+                    return DropdownButtonFormField<int?>(
+                      initialValue: _groupId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(prefixIcon: Icon(Icons.account_balance_wallet_outlined)),
+                      items: [
+                        const DropdownMenuItem(value: null, child: Text('Chi tiêu cá nhân (không thuộc nhóm)')),
+                        for (final g in groups)
+                          DropdownMenuItem(
+                            value: g.id,
+                            child: Text(g.name, overflow: TextOverflow.ellipsis),
+                          ),
+                      ],
+                      onChanged: (v) => setState(() {
+                        _groupId = v;
+                        if (_method == 'FUND' && v == null) _method = 'COD'; // bỏ chọn nhóm thì không trả bằng quỹ được
+                      }),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 14),
+              _section(
+                'Phương thức thanh toán',
+                Icons.payments_outlined,
+                Column(
+                  children: [
+                    for (final m in PaymentMethodInfo.all)
+                      if (m.code != 'FUND')
+                        _PaymentOption(info: m, selected: _method == m.code, onTap: () => setState(() => _method = m.code))
+                      else
+                        // Quỹ nhóm: phải chọn nhóm, và quỹ phải đủ tiền
+                        Builder(
+                          builder: (context) {
+                            final g = _group;
+                            final enough = g != null && g.fundBalance >= cart.totalAmount;
+                            final desc = g == null
+                                ? 'Chọn nhóm ở mục trên để trả bằng quỹ chung'
+                                : enough
+                                ? 'Quỹ "${g.name}" còn ${Fmt.money(g.fundBalance)}'
+                                : 'Quỹ "${g.name}" chỉ còn ${Fmt.money(g.fundBalance)}, không đủ. Hãy nạp thêm trong trang nhóm';
+                            if (_method == 'FUND' && !enough) {
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                if (mounted) setState(() => _method = 'COD');
+                              });
+                            }
+                            return _PaymentOption(
+                              info: m,
+                              desc: desc,
+                              enabled: enough,
+                              selected: _method == m.code,
+                              onTap: () => setState(() => _method = m.code),
+                            );
+                          },
+                        ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              _section(
+                'Đơn hàng (${cart.totalQuantity} sản phẩm)',
+                Icons.receipt_long_outlined,
+                Column(
+                  children: [
+                    for (final i in cart.items)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Row(
+                          children: [
+                            AppImage(
+                              url: i.imageUrl,
+                              seed: i.productName,
+                              icon: productIcon(i.productName),
+                              width: 44,
+                              height: 44,
+                              radius: BorderRadius.circular(8),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(child: Text('${i.productName} × ${i.quantity}', maxLines: 2, overflow: TextOverflow.ellipsis)),
+                            Text(Fmt.money(i.lineTotal), style: const TextStyle(fontWeight: FontWeight.w600)),
+                          ],
+                        ),
+                      ),
+                    const Divider(height: 24),
+                    _line('Tạm tính', Fmt.money(cart.totalAmount)),
+                    _line('Phí giao hàng', 'Miễn phí'),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 90),
+            ],
+          ),
         ),
       ),
       bottomNavigationBar: Container(
@@ -193,24 +279,33 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             maxWidth: 860,
             child: Padding(
               padding: const EdgeInsets.all(12),
-              child: Row(children: [
-                Expanded(
-                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('Tổng thanh toán', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
-                    Text(Fmt.money(cart.totalAmount), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.accent)),
-                  ]),
-                ),
-                SizedBox(
-                  width: 180,
-                  child: PrimaryButton(
-                    label: 'Xác nhận đặt',
-                    icon: Icons.check_circle_rounded,
-                    color: AppColors.accent,
-                    loading: _loading,
-                    onPressed: cart.items.isEmpty ? null : _placeOrder,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Tổng thanh toán', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                        Text(
+                          Fmt.money(cart.totalAmount),
+                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.accent),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ]),
+                  SizedBox(
+                    width: 180,
+                    child: PrimaryButton(
+                      label: 'Xác nhận đặt',
+                      icon: Icons.check_circle_rounded,
+                      color: AppColors.accent,
+                      loading: _loading,
+                      onPressed: cart.items.isEmpty ? null : _placeOrder,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -219,62 +314,86 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Widget _section(String title, IconData icon, Widget child) => Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
               Icon(icon, color: AppColors.primary),
               const SizedBox(width: 8),
-              Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
-            ]),
-            const SizedBox(height: 14),
-            child,
-          ]),
-        ),
-      );
+              Text(
+                title,
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          child,
+        ],
+      ),
+    ),
+  );
 
   Widget _line(String a, String b) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Row(children: [
-          Expanded(child: Text(a, style: const TextStyle(color: AppColors.textSecondary))),
-          Text(b, style: const TextStyle(fontWeight: FontWeight.w600)),
-        ]),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(a, style: const TextStyle(color: AppColors.textSecondary)),
+        ),
+        Text(b, style: const TextStyle(fontWeight: FontWeight.w600)),
+      ],
+    ),
+  );
 }
 
 class _PaymentOption extends StatelessWidget {
   final PaymentMethodInfo info;
   final bool selected;
   final VoidCallback onTap;
-  const _PaymentOption({required this.info, required this.selected, required this.onTap});
+  final String? desc;
+  final bool enabled;
+  const _PaymentOption({required this.info, required this.selected, required this.onTap, this.desc, this.enabled = true});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: selected ? AppColors.primarySoft : AppColors.surface,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: selected ? AppColors.primary : AppColors.border, width: selected ? 1.6 : 1),
-          ),
-          child: Row(children: [
-            Icon(info.icon, color: selected ? AppColors.primaryDark : AppColors.textSecondary, size: 28),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(info.label, style: const TextStyle(fontWeight: FontWeight.w700)),
-                Text(info.desc, style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
-              ]),
+      child: Opacity(
+        opacity: enabled ? 1 : 0.55,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: enabled ? onTap : null,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: selected ? AppColors.primarySoft : AppColors.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: selected ? AppColors.primary : AppColors.border, width: selected ? 1.6 : 1),
             ),
-            Icon(selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-                color: selected ? AppColors.primary : AppColors.textHint),
-          ]),
+            child: Row(
+              children: [
+                Icon(info.icon, color: selected ? AppColors.primaryDark : AppColors.textSecondary, size: 28),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(info.label, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      Text(desc ?? info.desc, style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+                    ],
+                  ),
+                ),
+                Icon(
+                  selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                  color: selected ? AppColors.primary : AppColors.textHint,
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

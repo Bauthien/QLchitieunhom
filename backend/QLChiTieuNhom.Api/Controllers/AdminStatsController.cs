@@ -16,7 +16,7 @@ public class AdminStatsController(AppDbContext db) : ControllerBase
     public async Task<IActionResult> Get()
     {
         var since = DateTime.Today.AddDays(-6);
-        var valid = db.Orders.Where(o => o.Status != OrderStatus.Cancelled);
+        var valid = db.Orders.Where(o => o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Returned);
         var daily = await valid.Where(o => o.CreatedAt >= since)
             .GroupBy(o => o.CreatedAt.Date)
             .Select(g => new { date = g.Key, revenue = g.Sum(o => o.TotalAmount), orders = g.Count() })

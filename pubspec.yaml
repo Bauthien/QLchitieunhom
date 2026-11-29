@@ -51,6 +51,7 @@ dependencies:
   sqflite_common_ffi_web: ^1.2.2
   path: ^1.9.1
   sqflite_common_ffi: ^2.4.7
+  signalr_netcore: ^1.4.4
 dev_dependencies:
   flutter_test:
     sdk: flutter

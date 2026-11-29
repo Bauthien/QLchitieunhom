@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/network/realtime_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../data/models/models.dart';
@@ -25,6 +26,8 @@ class AdminOrderListScreenState extends State<AdminOrderListScreen> {
   final _search = TextEditingController();
   Timer? _debounce;
   Timer? _autoRefresh;
+  StreamSubscription<RealtimeEvent>? _realtime;
+  Map<String, int> _todo = {};
   late Future<Paged<Order>> _future;
   String? _status;
   DateTimeRange? _range;
@@ -33,9 +36,13 @@ class AdminOrderListScreenState extends State<AdminOrderListScreen> {
   @override
   void initState() {
     super.initState();
-    // Tự tải lại danh sách mỗi 15 giây để thấy đơn mới, trạng thái mới mà không cần tải lại trang
-    _autoRefresh = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (mounted && TickerMode.valuesOf(context).enabled) _reload();
+    // Realtime: có đơn mới / khách hủy / yêu cầu trả hàng thì danh sách cập nhật ngay
+    _realtime = RealtimeService.instance.events.where((e) => e.isOrder).listen((_) {
+      if (mounted) _reload();
+    });
+    // Dự phòng khi mất kết nối realtime: 60 giây tải lại một lần (chỉ khi đang mở tab này)
+    _autoRefresh = Timer.periodic(const Duration(seconds: 60), (_) {
+      if (mounted && TickerMode.valuesOf(context).enabled && !RealtimeService.instance.connected.value) _reload();
     });
     _load();
   }
@@ -44,18 +51,25 @@ class AdminOrderListScreenState extends State<AdminOrderListScreen> {
   void dispose() {
     _debounce?.cancel();
     _autoRefresh?.cancel();
+    _realtime?.cancel();
     _search.dispose();
     super.dispose();
   }
 
-  void _load() => _future = _service.orders(
-        search: _search.text.trim(),
-        status: _status,
-        from: _range?.start,
-        to: _range?.end,
-        page: _page,
-        pageSize: 10,
-      );
+  void _load() {
+    _future = _service.orders(
+      search: _search.text.trim(),
+      status: _status,
+      from: _range?.start,
+      to: _range?.end,
+      page: _page,
+      pageSize: 10,
+    );
+    // Số việc cần xử lý hiện trên chip lọc
+    _service.orderTodo().then((t) {
+      if (mounted) setState(() => _todo = {'Pending': t.pending, 'ReturnRequested': t.returnRequested, 'RefundPending': t.refundPending});
+    }).catchError((_) {});
+  }
 
   /// Gọi từ AdminShell khi Admin chuyển sang tab Đơn hàng.
   void reload() => _reload();
@@ -120,6 +134,8 @@ class AdminOrderListScreenState extends State<AdminOrderListScreen> {
             ]),
           ),
           StatusFilterBar(
+            extra: const [('ReturnRequested', 'Yêu cầu trả hàng'), ('RefundPending', 'Chờ hoàn tiền')],
+            counts: _todo,
             selected: _status,
             onChanged: (s) {
               _status = s;

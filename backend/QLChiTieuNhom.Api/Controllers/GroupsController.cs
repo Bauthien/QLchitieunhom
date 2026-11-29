@@ -5,6 +5,7 @@ using QLChiTieuNhom.Api.Common;
 using QLChiTieuNhom.Api.Data;
 using QLChiTieuNhom.Api.Dtos;
 using QLChiTieuNhom.Api.Models;
+using QLChiTieuNhom.Api.Services;
 
 namespace QLChiTieuNhom.Api.Controllers;
 
@@ -15,7 +16,7 @@ namespace QLChiTieuNhom.Api.Controllers;
 [ApiController]
 [Route("api/groups")]
 [Authorize]
-public class GroupsController(AppDbContext db) : ControllerBase
+public class GroupsController(AppDbContext db, RealtimeNotifier realtime) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> MyGroups()
@@ -26,10 +27,10 @@ public class GroupsController(AppDbContext db) : ControllerBase
             .OrderByDescending(g => g.CreatedAt)
             .Select(g => new
             {
-                g.Id, g.Name, g.Description, g.InviteCode, g.MonthlyBudget, g.OwnerId,
+                g.Id, g.Name, g.Description, g.InviteCode, g.MonthlyBudget, g.FundBalance, g.OwnerId,
                 ownerName = g.Owner!.FullName,
                 memberCount = g.Members.Count,
-                spentThisMonth = g.Orders.Where(o => o.Status != OrderStatus.Cancelled && o.CreatedAt >= monthStart).Sum(o => (decimal?)o.TotalAmount) ?? 0,
+                spentThisMonth = g.Orders.Where(o => o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Returned && o.CreatedAt >= monthStart).Sum(o => (decimal?)o.TotalAmount) ?? 0,
                 isOwner = g.OwnerId == uid,
             }).ToListAsync();
         return Ok(list);
@@ -61,6 +62,7 @@ public class GroupsController(AppDbContext db) : ControllerBase
             return Conflict(new { message = "Bạn đã ở trong nhóm này" });
         db.GroupMembers.Add(new GroupMember { GroupId = g.Id, UserId = uid });
         await db.SaveChangesAsync();
+        await realtime.GroupChanged(g.Id, "members");
         return Ok(new { g.Id, g.Name });
     }
 
@@ -80,7 +82,7 @@ public class GroupsController(AppDbContext db) : ControllerBase
         var end = start.AddMonths(1);
 
         var orders = await db.Orders.Include(o => o.User).Include(o => o.Items)
-            .Where(o => o.GroupId == id && o.Status != OrderStatus.Cancelled && o.CreatedAt >= start && o.CreatedAt < end)
+            .Where(o => o.GroupId == id && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Returned && o.CreatedAt >= start && o.CreatedAt < end)
             .OrderByDescending(o => o.CreatedAt).AsSplitQuery().ToListAsync();
 
         var productIds = orders.SelectMany(o => o.Items).Select(i => i.ProductId).Distinct().ToList();
@@ -111,7 +113,7 @@ public class GroupsController(AppDbContext db) : ControllerBase
 
         // Chi tiêu 6 tháng gần nhất (tính đến tháng đang xem) cho biểu đồ cột
         var from6 = start.AddMonths(-5);
-        var raw = await db.Orders.Where(o => o.GroupId == id && o.Status != OrderStatus.Cancelled && o.CreatedAt >= from6 && o.CreatedAt < end)
+        var raw = await db.Orders.Where(o => o.GroupId == id && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Returned && o.CreatedAt >= from6 && o.CreatedAt < end)
             .GroupBy(o => new { o.CreatedAt.Year, o.CreatedAt.Month })
             .Select(x => new { x.Key.Year, x.Key.Month, total = x.Sum(o => o.TotalAmount) }).ToListAsync();
         var monthly = Enumerable.Range(0, 6).Select(i => from6.AddMonths(i)).Select(d => new
@@ -122,7 +124,7 @@ public class GroupsController(AppDbContext db) : ControllerBase
 
         return Ok(new
         {
-            g.Id, g.Name, g.Description, g.InviteCode, g.MonthlyBudget, g.OwnerId, ownerName = g.Owner!.FullName,
+            g.Id, g.Name, g.Description, g.InviteCode, g.MonthlyBudget, g.FundBalance, g.OwnerId, ownerName = g.Owner!.FullName,
             monthly,
             isOwner = g.OwnerId == uid,
             month = mth, year = y,
@@ -146,6 +148,7 @@ public class GroupsController(AppDbContext db) : ControllerBase
         g.Description = string.IsNullOrWhiteSpace(req.Description) ? null : req.Description.Trim();
         g.MonthlyBudget = req.MonthlyBudget;
         await db.SaveChangesAsync();
+        await realtime.GroupChanged(g.Id, "updated");
         return Ok(new { g.Id, g.Name, g.Description, g.MonthlyBudget });
     }
 
@@ -159,7 +162,7 @@ public class GroupsController(AppDbContext db) : ControllerBase
         var start = new DateTime(year ?? DateTime.Today.Year, month ?? DateTime.Today.Month, 1);
         var end = start.AddMonths(1);
         var q = db.Orders.Include(o => o.User).Include(o => o.Group).Include(o => o.Items)
-            .Where(o => o.GroupId == id && o.Status != OrderStatus.Cancelled && o.CreatedAt >= start && o.CreatedAt < end)
+            .Where(o => o.GroupId == id && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Returned && o.CreatedAt >= start && o.CreatedAt < end)
             .OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id);
         var paged = await q.AsSplitQuery().ToPagedAsync(page, pageSize);
         return Ok(new PagedResult<OrderDto>(paged.Items.Select(o => OrderDto.From(o, withItems: false)).ToList(),
@@ -177,6 +180,7 @@ public class GroupsController(AppDbContext db) : ControllerBase
         if (m == null) return NotFound(new { message = "Bạn không ở trong nhóm" });
         db.GroupMembers.Remove(m);
         await db.SaveChangesAsync();
+        await realtime.GroupChanged(id, "members");
         return Ok(new { message = "Đã rời nhóm" });
     }
 
@@ -191,6 +195,7 @@ public class GroupsController(AppDbContext db) : ControllerBase
         if (m == null) return NotFound(new { message = "Thành viên không tồn tại" });
         db.GroupMembers.Remove(m);
         await db.SaveChangesAsync();
+        await realtime.GroupChanged(id, "members");
         return Ok(new { message = "Đã xóa thành viên khỏi nhóm" });
     }
 

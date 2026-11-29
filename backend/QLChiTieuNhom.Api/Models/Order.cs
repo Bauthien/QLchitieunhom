@@ -7,7 +7,23 @@ public static class OrderStatus
     public const string Shipping = "Shipping";     // Đang giao
     public const string Completed = "Completed";   // Hoàn thành
     public const string Cancelled = "Cancelled";   // Đã hủy
-    public static readonly string[] All = [Pending, Confirmed, Shipping, Completed, Cancelled];
+    public const string Returned = "Returned";     // Đã trả hàng (sau khi hoàn thành, admin duyệt trả)
+    public static readonly string[] All = [Pending, Confirmed, Shipping, Completed, Cancelled, Returned];
+}
+
+/// <summary>Yêu cầu trả hàng: Requested (chờ duyệt) / Approved (đã duyệt) / Rejected (từ chối).</summary>
+public static class ReturnStatus
+{
+    public const string Requested = "Requested";
+    public const string Approved = "Approved";
+    public const string Rejected = "Rejected";
+}
+
+/// <summary>Hoàn tiền: Pending (chờ admin chuyển trả) / Refunded (đã hoàn).</summary>
+public static class RefundStatus
+{
+    public const string Pending = "Pending";
+    public const string Refunded = "Refunded";
 }
 
 public static class PaymentMethods
@@ -15,7 +31,9 @@ public static class PaymentMethods
     public const string Cod = "COD";
     public const string VietQr = "VIETQR";
     public const string VnPay = "VNPAY";
-    public static readonly string[] All = [Cod, VietQr, VnPay];
+    /// <summary>Trừ tiền từ quỹ chung của nhóm.</summary>
+    public const string Fund = "FUND";
+    public static readonly string[] All = [Cod, VietQr, VnPay, Fund];
 }
 
 /// <summary>Bảng Orders: đơn hàng. Nếu có GroupId thì đơn được tính vào chi tiêu của nhóm.</summary>
@@ -40,6 +58,26 @@ public class Order
     public string Status { get; set; } = OrderStatus.Pending;
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public DateTime? UpdatedAt { get; set; }
+
+    // ===== Hủy đơn =====
+    public string? CancelReason { get; set; }
+    /// <summary>Customer / Admin</summary>
+    public string? CancelledBy { get; set; }
+
+    // ===== Trả hàng (sau khi đã nhận hàng) =====
+    public DateTime? CompletedAt { get; set; }
+    public string? ReturnStatus { get; set; }
+    public string? ReturnReason { get; set; }
+    /// <summary>Đường dẫn ảnh minh chứng, ngăn cách bằng dấu ;</summary>
+    public string? ReturnImages { get; set; }
+    public DateTime? ReturnRequestedAt { get; set; }
+    /// <summary>Phản hồi của admin khi duyệt / từ chối.</summary>
+    public string? ReturnNote { get; set; }
+
+    // ===== Hoàn tiền (đơn đã thanh toán mà bị hủy / trả hàng) =====
+    public string? RefundStatus { get; set; }
+    public decimal? RefundAmount { get; set; }
+    public DateTime? RefundedAt { get; set; }
 
     public ICollection<OrderItem> Items { get; set; } = [];
 }

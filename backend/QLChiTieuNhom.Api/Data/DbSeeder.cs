@@ -15,6 +15,7 @@ public static class DbSeeder
     public static async Task SeedAsync(AppDbContext db)
     {
         await db.Database.EnsureCreatedAsync();
+        await SchemaUpgrade.RunAsync(db); // thêm cột / bảng mới cho database tạo từ bản cũ
         if (await db.Users.AnyAsync()) return;
 
         var admin = NewUser("Quản trị viên", "admin@qlchitieu.com", "Admin@123", Roles.Admin, "0900000001");
