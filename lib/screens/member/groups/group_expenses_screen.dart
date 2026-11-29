@@ -289,7 +289,9 @@ class _GroupExpensesScreenState extends State<GroupExpensesScreen> {
           ],
         ),
       );
-      final diff = s.myPaid - s.myShare;
+      // Chênh lệch riêng các khoản tự ghi trong tháng (khoản thu ngược chiều khoản chi)
+      final diff = s.myPaid - s.myShare + s.myIncomeShare - s.myIncomeHeld;
+      final hasIncome = s.myIncomeHeld > 0 || s.myIncomeShare > 0;
       return Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
         child: Card(
@@ -301,19 +303,31 @@ class _GroupExpensesScreenState extends State<GroupExpensesScreen> {
                 Row(
                   children: [
                     cell('Nhóm đã chi', s.totalExpense, AppColors.accent),
-                    if (s.totalIncome > 0) cell('Nhóm đã thu', s.totalIncome, AppColors.success),
-                    cell('Bạn trả hộ', s.myPaid, AppColors.primaryDark),
-                    cell('Phần của bạn', s.myShare, AppColors.navy),
+                    cell('Nhóm đã thu', s.totalIncome, AppColors.success),
                   ],
                 ),
-                if (s.count > 0 && (s.myPaid > 0 || s.myShare > 0)) ...[
+                const Divider(height: 20),
+                Row(
+                  children: [
+                    cell('Bạn trả hộ', s.myPaid, AppColors.primaryDark),
+                    cell('Phần chi của bạn', s.myShare, AppColors.navy),
+                  ],
+                ),
+                if (hasIncome) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      cell('Tiền thu bạn đang giữ', s.myIncomeHeld, AppColors.danger),
+                      cell('Phần thu bạn được chia', s.myIncomeShare, AppColors.success),
+                    ],
+                  ),
+                ],
+                if (s.count > 0 && (s.myPaid > 0 || s.myShare > 0 || hasIncome)) ...[
                   const SizedBox(height: 8),
                   Text(
-                    diff.abs() < 1
-                        ? 'Tháng này bạn trả đúng bằng phần của mình.'
-                        : diff > 0
-                        ? 'Tháng này bạn trả hộ nhiều hơn phần mình ${Fmt.money(diff)} → mọi người sẽ trả lại bạn.'
-                        : 'Tháng này người khác trả hộ bạn ${Fmt.money(-diff)} → bạn cần trả lại (xem Công nợ).',
+                    '${diff.abs() < 1 ? 'Tính riêng các khoản tháng này: bạn không nợ ai.' : diff > 0 ? 'Tính riêng các khoản tháng này: mọi người cần trả lại bạn ${Fmt.money(diff)}.' : 'Tính riêng các khoản tháng này: bạn cần trả ${Fmt.money(-diff)}.'}'
+                    '${s.myIncomeHeld > 0 ? ' Tiền thu bạn giữ là tiền chung, nên bị trừ vào phần của bạn.' : ''}'
+                    ' Số cuối cùng (cả đơn hàng, quỹ, các tháng khác) xem ở Công nợ.',
                     style: TextStyle(fontSize: 13, color: diff < -1 ? AppColors.danger : AppColors.textSecondary),
                   ),
                 ],
@@ -470,7 +484,10 @@ class _ExpenseCard extends StatelessWidget {
     final mine = e.shares.where((s) => s.userId == me).firstOrNull;
     final how = '${_modeLabel[e.splitMode] ?? e.splitMode} ${e.shares.length} người';
     if (e.isIncome) {
-      if (e.paidById == me) return 'Bạn đang giữ tiền, $how → bạn cần đưa lại mọi người phần của họ.';
+      if (e.paidById == me) {
+        final give = e.shares.where((s) => s.userId != me && s.amount > 0).map((s) => '${_short(s.name)} ${Fmt.money(s.amount)}').join(', ');
+        return 'Bạn đang giữ tiền, $how → bạn cần đưa ${give.isEmpty ? 'không ai' : give}.';
+      }
       return '$payer đang giữ tiền, $how${mine != null ? ' → $payer cần đưa bạn ${Fmt.money(mine.amount)}' : ''}.';
     }
     if (e.paidById == me) {
@@ -485,7 +502,8 @@ class _ExpenseCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final e = expense;
     final color = e.isIncome ? AppColors.success : AppColors.accent;
-    final owe = !e.isIncome && e.paidById != me && e.shares.any((s) => s.userId == me);
+    // Câu màu đỏ khi bạn là người phải đưa tiền: khoản chi người khác trả hộ, hoặc khoản thu bạn đang giữ
+    final owe = e.isIncome ? e.paidById == me && e.shares.any((s) => s.userId != me) : e.paidById != me && e.shares.any((s) => s.userId == me);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),

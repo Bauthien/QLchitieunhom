@@ -1,0 +1,541 @@
+<title>Sổ tay Nhóm chi tiêu</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Bố cục: mục lục dính bên trái (máy tính) / thanh chip cuộn ngang (điện thoại); nội dung một cột ~68 ký tự; màu theo app (xanh trời + xanh than) */
+:root {
+  --bg: #f3f7fa;
+  --surface: #ffffff;
+  --ink: #0f2533;
+  --muted: #557080;
+  --line: #d9e4ec;
+  --brand: #0284c7;
+  --brand-soft: #e0f2fe;
+  --navy: #0c4a6e;
+  --good: #059669;
+  --good-soft: #dcfce7;
+  --bad: #dc2626;
+  --bad-soft: #fee2e2;
+  --warn: #c2410c;
+  --warn-soft: #ffedd5;
+  --font: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b1620; --surface: #12212d; --ink: #e2ecf3; --muted: #93abbb; --line: #24394a;
+    --brand: #38bdf8; --brand-soft: #0e3047; --navy: #bae6fd;
+    --good: #34d399; --good-soft: #0f3a2c; --bad: #f87171; --bad-soft: #451c1c; --warn: #fb923c; --warn-soft: #43260f;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b1620; --surface: #12212d; --ink: #e2ecf3; --muted: #93abbb; --line: #24394a;
+  --brand: #38bdf8; --brand-soft: #0e3047; --navy: #bae6fd;
+  --good: #34d399; --good-soft: #0f3a2c; --bad: #f87171; --bad-soft: #451c1c; --warn: #fb923c; --warn-soft: #43260f;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 16px; line-height: 1.65; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+a { color: var(--brand); }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+h1, h2, h3 { line-height: 1.25; text-wrap: balance; color: var(--navy); }
+h2 { font-size: 1.6rem; margin: 0 0 .4rem; }
+h3 { font-size: 1.12rem; margin: 1.6rem 0 .4rem; }
+p { margin: .5rem 0; }
+code, .num { font-family: var(--mono); font-size: .9em; }
+.num { font-variant-numeric: tabular-nums; }
+
+.hero { background: var(--navy); color: #fff; margin-top: calc(-1 * env(safe-area-inset-top, 0px)); padding-top: calc(env(safe-area-inset-top, 0px) + 2.6rem); padding-bottom: 2.4rem; }
+:root[data-theme="dark"] .hero { background: #0e3047; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hero { background: #0e3047; } }
+.wrap { max-width: 1180px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.hero .eyebrow { font-size: .8rem; letter-spacing: .12em; text-transform: uppercase; opacity: .8; font-weight: 600; }
+.hero h1 { color: #fff; font-size: clamp(1.9rem, 4.5vw, 3rem); margin: .3rem 0 .6rem; font-weight: 800; }
+.hero p { max-width: 62ch; opacity: .92; font-size: 1.05rem; }
+.receipt { margin-top: 1.4rem; display: inline-flex; flex-wrap: wrap; gap: .4rem 1.2rem; font-family: var(--mono); font-size: .88rem; background: rgba(255,255,255,.1); border: 1px dashed rgba(255,255,255,.4); border-radius: 10px; padding: .7rem 1rem; }
+
+.layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 2.5rem; padding-block: 2rem 4rem; }
+nav.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); align-self: start; font-size: .92rem; }
+nav.toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; counter-reset: s; }
+nav.toc a { display: block; padding: .35rem .6rem; border-radius: 8px; color: var(--muted); text-decoration: none; }
+nav.toc a:hover, nav.toc a.on { background: var(--brand-soft); color: var(--navy); font-weight: 600; }
+main { min-width: 0; }
+section { padding-block: 1.8rem; border-bottom: 1px solid var(--line); scroll-margin-top: 16px; }
+section:last-child { border-bottom: 0; }
+.lead { color: var(--muted); max-width: 68ch; }
+.prose { max-width: 70ch; }
+
+.why { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 1rem 0; }
+.why div { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: .9rem 1rem; }
+.why b { display: block; color: var(--navy); }
+.why span { color: var(--muted); font-size: .93rem; }
+
+.steps { counter-reset: st; list-style: none; padding: 0; margin: 1rem 0; display: grid; gap: 10px; max-width: 72ch; }
+.steps li { counter-increment: st; position: relative; padding: .7rem 1rem .7rem 3.1rem; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.steps li::before { content: counter(st); position: absolute; left: .9rem; top: .75rem; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--brand); color: #fff; font-weight: 700; font-size: .85rem; display: grid; place-items: center; }
+:root[data-theme="dark"] .steps li::before { color: #0b1620; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .steps li::before { color: #0b1620; } }
+
+.btn { display: inline-block; font-weight: 700; font-size: .85em; padding: .05rem .5rem; border-radius: 6px; background: var(--brand-soft); color: var(--navy); white-space: nowrap; }
+
+.screen { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; margin: 1rem 0; }
+.screen .bar { font-size: .8rem; color: var(--muted); padding: .45rem .9rem; border-bottom: 1px solid var(--line); letter-spacing: .04em; }
+.parts { list-style: none; margin: 0; padding: 0; }
+.parts li { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: .7rem; padding: .75rem .9rem; border-bottom: 1px solid var(--line); }
+.parts li:last-child { border-bottom: 0; }
+.parts .k { font-family: var(--mono); font-weight: 700; color: var(--brand); }
+.parts b { color: var(--navy); }
+.parts small { display: block; color: var(--muted); font-size: .9rem; }
+
+.table-wrap { overflow-x: auto; margin: 1rem 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: .94rem; }
+th, td { padding: .55rem .8rem; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+tr:last-child td { border-bottom: 0; }
+td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
+.pos { color: var(--good); font-weight: 700; }
+.neg { color: var(--bad); font-weight: 700; }
+
+.note { border-radius: 12px; padding: .8rem 1rem; margin: 1rem 0; max-width: 72ch; }
+.note.tip { background: var(--brand-soft); }
+.note.warn { background: var(--warn-soft); }
+.note.good { background: var(--good-soft); }
+.note b:first-child { color: var(--navy); }
+
+.formula { font-family: var(--mono); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: .9rem 1rem; margin: 1rem 0; font-size: .95rem; overflow-x: auto; max-width: 72ch; }
+
+.flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin: 1rem 0; }
+.flow .node { flex: 1 1 150px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: .7rem .8rem; font-size: .92rem; min-width: 0; }
+.flow .node b { display: block; color: var(--navy); }
+.flow .arrow { align-self: center; color: var(--muted); font-weight: 700; }
+
+/* Máy tính thử */
+.calc { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 1rem; margin: 1rem 0; }
+.calc h4 { margin: .2rem 0 .6rem; color: var(--navy); }
+.calc .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.calc label { font-size: .82rem; color: var(--muted); }
+.calc input, .calc select { font: inherit; font-size: .92rem; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: .35rem .5rem; width: 100%; min-width: 0; }
+.row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) 2rem; gap: 6px; align-items: center; margin-bottom: 6px; }
+.row.dep { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.x { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 1.1rem; }
+.add { font: inherit; font-size: .88rem; font-weight: 600; background: var(--brand-soft); color: var(--navy); border: 0; border-radius: 8px; padding: .4rem .8rem; cursor: pointer; }
+.result { margin-top: 1rem; }
+.transfers { list-style: none; padding: 0; margin: .5rem 0 0; display: grid; gap: 6px; }
+.transfers li { background: var(--brand-soft); border-radius: 8px; padding: .45rem .7rem; }
+
+details.faq { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: .7rem 1rem; margin: .5rem 0; max-width: 72ch; }
+details.faq summary { cursor: pointer; font-weight: 600; color: var(--navy); }
+details.faq p { color: var(--ink); }
+
+@media (max-width: 860px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 0; }
+  nav.toc { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); margin: 0 calc(-1 * max(16px, env(safe-area-inset-left, 0px))); padding: .5rem max(16px, env(safe-area-inset-left, 0px)); border-bottom: 1px solid var(--line); overflow-x: auto; }
+  nav.toc ol { display: flex; gap: 4px; width: max-content; }
+  nav.toc a { white-space: nowrap; background: var(--surface); border: 1px solid var(--line); }
+  .row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .row .x { grid-column: 2; justify-self: end; }
+}
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">Hướng dẫn sử dụng · App Quản lý chi tiêu nhóm</div>
+    <h1>Sổ tay Nhóm chi tiêu</h1>
+    <p>Ở chung phòng trọ, đi du lịch hay góp tiền ăn chung, ai trả gì, ai nợ ai thường rất dễ rối. Trang này giải thích từng phần của mục <b>Nhóm</b> trong app: bấm vào đâu, làm thế nào, để làm gì và tiền được tính ra sao.</p>
+    <div class="receipt"><span>3 cách bỏ tiền: đơn hàng · khoản chi · quỹ</span><span>1 trang Công nợ tính hết</span><span>Tổng công nợ cả nhóm luôn = 0 ₫</span></div>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <nav class="toc" aria-label="Mục lục">
+    <ol>
+      <li><a href="#tong-quan">Nhóm để làm gì</a></li>
+      <li><a href="#bat-dau">Tạo và vào nhóm</a></li>
+      <li><a href="#trang-nhom">Trang nhóm</a></li>
+      <li><a href="#mua-chung">Mua chung trong app</a></li>
+      <li><a href="#quy">Quỹ nhóm</a></li>
+      <li><a href="#thu-chi">Thu chi tự ghi</a></li>
+      <li><a href="#cong-no">Công nợ</a></li>
+      <li><a href="#thu-tinh">Thử tính</a></li>
+      <li><a href="#ngan-sach">Ngân sách, cảnh báo</a></li>
+      <li><a href="#xem-lai">Thống kê, nhật ký, báo cáo</a></li>
+      <li><a href="#thanh-vien">Vào, rời, xóa nhóm</a></li>
+      <li><a href="#vi-du">Ví dụ một tháng</a></li>
+      <li><a href="#hoi-dap">Hỏi đáp</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <section id="tong-quan">
+      <h2>Nhóm để làm gì</h2>
+      <p class="lead">Nhóm là một “sổ tiền chung”. Mọi khoản tiền liên quan đến cả nhóm được ghi vào một chỗ. App tự chia ra mỗi người phải chịu bao nhiêu, ai đang ứng trước, và cuối cùng ai cần chuyển cho ai.</p>
+      <div class="why">
+        <div><b>Không phải nhớ</b><span>Ai trả tiền điện, ai đi chợ, ai đặt đơn: app ghi lại hết, có ảnh hóa đơn.</span></div>
+        <div><b>Chia công bằng</b><span>Chia đều, theo số tiền, theo % hoặc theo phần. Phần lẻ dồn cho một người để tổng đúng từng đồng.</span></div>
+        <div><b>Trả ít lần nhất</b><span>App gợi ý cách chuyển khoản ít lần nhất để cả nhóm hết nợ.</span></div>
+        <div><b>Không ai xóa nợ bừa</b><span>Trả nợ phải được người nhận bấm xác nhận mới trừ.</span></div>
+      </div>
+      <p>Có ba đường tiền đi vào sổ:</p>
+      <div class="flow">
+        <div class="node"><b>Đơn hàng của nhóm</b>Mua đồ trong app, chọn nhóm khi đặt hàng.</div>
+        <div class="node"><b>Thu chi tự ghi</b>Tiền điện, tiền nhà, đi chợ, vé xe… trả ngoài app.</div>
+        <div class="node"><b>Quỹ nhóm</b>Mọi người nạp tiền vào quỹ, dùng quỹ trả đơn.</div>
+        <div class="arrow" aria-hidden="true">→</div>
+        <div class="node"><b>Công nợ</b>Cộng tất cả lại: ai được nhận lại, ai còn nợ, gợi ý ai trả ai.</div>
+      </div>
+    </section>
+
+    <section id="bat-dau">
+      <h2>Tạo và vào nhóm</h2>
+      <h3>Tạo nhóm mới</h3>
+      <ol class="steps">
+        <li>Mở tab <span class="btn">Nhóm</span> ở thanh dưới, bấm <span class="btn">Tạo nhóm</span>.</li>
+        <li>Đặt tên (VD: “Phòng 302”), mô tả, ngân sách tháng nếu muốn. Bấm lưu.</li>
+        <li>Bạn trở thành <b>trưởng nhóm</b>. App tạo sẵn một <b>mã mời</b> 6 ký tự.</li>
+      </ol>
+      <h3>Mời người khác vào</h3>
+      <ul class="prose">
+        <li><b>Gửi mã mời:</b> bấm nút sao chép ở thẻ mã mời, gửi qua Zalo/Messenger. Bạn kia vào <span class="btn">Nhóm</span> → <span class="btn">Tham gia nhóm</span> và nhập mã.</li>
+        <li><b>Thêm bạn bè trực tiếp:</b> menu ⋮ → <span class="btn">Thêm bạn vào nhóm</span>. Chỉ thêm được người đã là bạn bè của bạn, để không ai bị kéo vào nhóm lạ.</li>
+      </ul>
+      <h3>Ai được làm gì</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Việc</th><th>Trưởng nhóm</th><th>Phó nhóm</th><th>Thành viên</th></tr></thead>
+        <tbody>
+          <tr><td>Ghi khoản chi, đặt đơn cho nhóm, nạp quỹ, trả nợ</td><td>Có</td><td>Có</td><td>Có</td></tr>
+          <tr><td>Sửa / xóa khoản chi</td><td>Mọi khoản</td><td>Mọi khoản</td><td>Khoản mình tạo hoặc mình trả</td></tr>
+          <tr><td>Sửa tên, ảnh, ngân sách, thời gian nhóm</td><td>Có</td><td>Có</td><td>Không</td></tr>
+          <tr><td>Thêm / xóa thành viên thường</td><td>Có</td><td>Có</td><td>Không</td></tr>
+          <tr><td>Chọn / bỏ phó nhóm, xóa nhóm</td><td>Có</td><td>Không</td><td>Không</td></tr>
+        </tbody>
+      </table></div>
+      <p class="note tip"><b>Mẹo:</b> chọn một người cẩn thận làm phó nhóm để có người sửa giúp khi trưởng nhóm bận.</p>
+    </section>
+
+    <section id="trang-nhom">
+      <h2>Trang nhóm: từng phần là gì</h2>
+      <p class="lead">Bấm vào một nhóm trong danh sách sẽ ra trang này. Đi từ trên xuống:</p>
+      <div class="screen">
+        <div class="bar">TRANG NHÓM · TỪ TRÊN XUỐNG</div>
+        <ul class="parts">
+          <li><span class="k">A</span><div><b>Mã mời</b><small>Mã để người khác tham gia. Bấm biểu tượng bên phải để sao chép.</small></div></li>
+          <li><span class="k">B</span><div><b>Quỹ nhóm</b><small>Số dư quỹ, tháng này mọi người đã góp bao nhiêu so với mục tiêu. Nút <span class="btn">Nạp quỹ</span> để góp tiền. Bấm vào thẻ để xem lịch sử quỹ.</small></div></li>
+          <li><span class="k">C</span><div><b>4 nút nhanh</b><small><span class="btn">Thu chi</span> ghi khoản tiêu chung · <span class="btn">Công nợ</span> xem ai nợ ai, có số khoản đang chờ bạn xác nhận, VD “Công nợ (1)” · <span class="btn">Nhật ký</span> ai đã làm gì · <span class="btn">Thống kê</span> biểu đồ theo ngày, tuần, tháng, năm.</small></div></li>
+          <li><span class="k">D</span><div><b>Công nợ của bạn</b><small>Chỉ hiện khi bạn có việc cần làm: “Bạn đang nợ…”, “Nhóm còn nợ bạn…”, hoặc “1 khoản trả nợ đang chờ bạn xác nhận”. Bấm để vào trang Công nợ.</small></div></li>
+          <li><span class="k">E</span><div><b>Thông báo mới nhất</b><small>3 thông báo gần nhất của nhóm này: khoản chi mới, ai báo trả nợ, ai vào nhóm…</small></div></li>
+          <li><span class="k">F</span><div><b>Chọn tháng</b><small>Mọi số bên dưới (tổng chi, biểu đồ, thành viên, đơn hàng) là của tháng đang chọn.</small></div></li>
+          <li><span class="k">G</span><div><b>Tóm tắt tháng</b><small>Tổng chi, chia đều mỗi người khoảng bao nhiêu, ngân sách tháng và tuần còn lại.</small></div></li>
+          <li><span class="k">H</span><div><b>Biểu đồ 6 tháng, chi theo danh mục</b><small>Cột chi tiêu từng tháng có đường ngân sách; bánh tròn cho biết tiền đi vào đâu nhiều nhất.</small></div></li>
+          <li><span class="k">I</span><div><b>Thành viên</b><small>Dòng nhỏ: <b>tháng đang xem</b> người đó đã trả hộ bao nhiêu, mấy khoản, góp quỹ đã dùng bao nhiêu. Số bên phải: <b>công nợ hiện tại</b> (tính cả các tháng, đã trừ các lần trả nợ đã xác nhận): <span class="pos">Được nhận lại</span>, <span class="neg">Còn nợ</span> hoặc “Đã sòng phẳng 0 ₫”. Ai trả xong là về 0 ₫; có khoản thu (bán ve chai) thì người được chia hiện số được nhận.</small></div></li>
+          <li><span class="k">J</span><div><b>Đơn hàng của nhóm</b><small>Các đơn mua cho nhóm trong tháng, trạng thái giao hàng, trả bằng gì.</small></div></li>
+          <li><span class="k">⋮</span><div><b>Menu góc phải</b><small>Thêm bạn vào nhóm · Sửa nhóm, ngân sách, thời gian · Ngân sách theo danh mục · Đổi ảnh nhóm · Nhật ký · Xuất Excel / PDF tháng · Rời hoặc xóa nhóm.</small></div></li>
+        </ul>
+      </div>
+      <p class="note tip"><b>Số bên phải ở phần Thành viên (I)</b> trùng với trang <b>Công nợ</b>: cả hai đều tính từ trước đến nay và đã trừ các lần trả nợ. Chỉ dòng nhỏ “Tháng …: đã trả hộ …” là riêng tháng đang xem.</p>
+    </section>
+
+    <section id="mua-chung">
+      <h2>Mua chung trong app</h2>
+      <p class="lead">Mua gạo, nước, đồ dùng phòng trong app rồi giao tới phòng. Đơn mua cho nhóm được tự động chia cho cả nhóm.</p>
+      <ol class="steps">
+        <li>Thêm sản phẩm vào giỏ, bấm <span class="btn">Đặt hàng</span>.</li>
+        <li>Ở mục <b>Tính vào chi tiêu nhóm</b>, chọn nhóm (để “Chi tiêu cá nhân” nếu mua cho riêng mình).</li>
+        <li>Chọn cách trả: <b>tiền mặt khi nhận</b>, <b>chuyển khoản</b> (quét VietQR), hoặc <b>quỹ nhóm</b>.</li>
+        <li>Theo dõi đơn: Chờ xác nhận → Đã xác nhận → Đang giao → Hoàn thành. Có thể hủy khi đơn còn chờ, hoặc yêu cầu trả hàng khi đã nhận.</li>
+      </ol>
+      <h3>Tiền đơn hàng được tính thế nào</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Cách trả</th><th>Ai được tính “đã trả hộ”</th><th>Ai phải chịu</th></tr></thead>
+        <tbody>
+          <tr><td>Tiền mặt / chuyển khoản</td><td>Người đặt đơn, cả số tiền</td><td rowspan="2">Chia đều cho những người <b>đang ở trong nhóm lúc đặt đơn</b></td></tr>
+          <tr><td>Quỹ nhóm</td><td>Những người đã nạp quỹ, theo tỷ lệ phần tiền của họ còn trong quỹ (xem mục Quỹ)</td></tr>
+        </tbody>
+      </table></div>
+      <p class="note tip"><b>Đơn bị hủy hoặc trả hàng</b> thì không tính vào chi tiêu hay công nợ nữa. Đơn trả bằng quỹ bị hủy thì tiền tự về lại quỹ.</p>
+    </section>
+
+    <section id="quy">
+      <h2>Quỹ nhóm</h2>
+      <p class="lead">Quỹ giống một cái hộp tiền chung. Mọi người góp vào trước, ai đặt đồ cho nhóm thì lấy từ hộp ra, không ai phải ứng tiền túi.</p>
+      <h3>Nạp quỹ</h3>
+      <ol class="steps">
+        <li>Ở trang nhóm, bấm <span class="btn">Nạp quỹ</span>, nhập số tiền (tối thiểu 10.000 ₫).</li>
+        <li>App hiện mã <b>VietQR</b>. Quét bằng app ngân hàng và chuyển đúng số tiền, đúng nội dung.</li>
+        <li>Khi tiền vào, lệnh nạp chuyển sang “Hoàn thành” và số dư quỹ tăng. Cả nhóm nhận thông báo.</li>
+      </ol>
+      <p>Trang Quỹ cho biết: số dư, tháng này mỗi người đã góp bao nhiêu, mục tiêu góp tháng (bằng ngân sách tháng của nhóm), và lịch sử nạp, chi, hoàn tiền.</p>
+      <h3>Khi dùng quỹ trả đơn, tiền là của ai</h3>
+      <p class="prose">Tiền trong quỹ vẫn là của người đã nạp. Mỗi khi một đơn trả bằng quỹ, app lấy tiền từ phần còn lại của từng người <b>theo tỷ lệ</b>, và tính phần đó như người nạp đã trả hộ. Đơn thì vẫn chia đều cho cả nhóm.</p>
+      <div class="formula">Minh còn 300.000 trong quỹ, Lan còn 100.000 (tỷ lệ 3 : 1)<br>Tân dùng quỹ đặt đơn 200.000 ₫ cho 3 người<br>→ lấy của Minh 150.000, của Lan 50.000 (đã trả hộ)<br>→ mỗi người chịu 66.667 ₫<br>→ Minh được nhận lại 83.333 · Lan nợ 16.667 · Tân nợ 66.666</div>
+      <p class="note good"><b>Vì sao làm vậy:</b> nếu một mình bạn nạp quỹ mà cả nhóm dùng, bạn đã trả tiền cho mọi người. Cách tính này đảm bảo người chưa góp phải trả lại phần của mình. Tiền nạp mà chưa ai dùng thì vẫn nằm trong quỹ, chưa tính vào công nợ.</p>
+    </section>
+
+    <section id="thu-chi">
+      <h2>Thu chi tự ghi</h2>
+      <p class="lead">Dành cho các khoản tiêu chung trả ngoài app: tiền điện, nước, nhà, mạng, đi chợ, vé xe, đi chơi. Đơn mua trong app đã tự tính, <b>không cần ghi lại</b>.</p>
+      <h3>Ghi một khoản: trả lời 4 câu hỏi</h3>
+      <ol class="steps">
+        <li><b>Chi cho việc gì?</b> Bấm nút gợi ý (Tiền điện, Đi chợ, Tiền nhà…) để điền sẵn nội dung và danh mục, hoặc tự gõ.</li>
+        <li><b>Bao nhiêu tiền?</b> Tối thiểu 1.000 ₫.</li>
+        <li><b>Ai đã trả tiền?</b> Mặc định là bạn. Bấm tên người khác nếu họ trả.</li>
+        <li><b>Ai cùng chịu?</b> Mặc định cả nhóm, chia đều. Bỏ chọn người không dùng (VD bạn về quê nửa tháng không ăn chung).</li>
+      </ol>
+      <p>Ngay dưới form có ô <b>xem trước</b>, ví dụ: “Bạn trả 450.000 ₫, phần của bạn 225.000 ₫. Sau khi lưu: Lan trả lại bạn 225.000 ₫”. Đọc thấy đúng thì bấm <span class="btn">Lưu</span>.</p>
+      <h3>Khi không chia đều: mở “Chia không đều?”</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Cách chia</th><th>Nhập gì</th><th>Dùng khi</th></tr></thead>
+        <tbody>
+          <tr><td>Chia đều</td><td>Không cần nhập</td><td>Tiền điện, mạng, đi chợ chung</td></tr>
+          <tr><td>Theo số tiền</td><td>Số tiền từng người, tổng phải bằng số tiền</td><td>Mỗi người gọi món riêng</td></tr>
+          <tr><td>Theo %</td><td>% từng người, tổng 100%</td><td>Thỏa thuận chia tỷ lệ trước</td></tr>
+          <tr><td>Theo phần</td><td>Số phần, VD An 2, Bình 1</td><td>Phòng to trả gấp đôi, người ăn 2 suất</td></tr>
+        </tbody>
+      </table></div>
+      <h3>Khoản thu</h3>
+      <p class="prose">Chọn <span class="btn">Khoản thu</span> khi có tiền chung đi vào: bán ve chai, chủ nhà trả lại tiền cọc… Người <b>đang giữ tiền</b> sẽ nợ lại mọi người phần của họ. Nó ngược chiều với khoản chi.</p>
+      <p class="note warn"><b>Hay bị hiểu nhầm:</b> bạn giữ 1.000.000 ₫ tiền thu chia 3 người thì chỉ 333.334 ₫ là của bạn. 666.666 ₫ còn lại là tiền của hai người kia đang nằm trong túi bạn, nên công nợ của bạn <b>giảm</b> (bạn phải đưa lại), không tăng. Thẻ khoản thu ghi rõ “bạn cần đưa Chung 333.333 ₫, leegun 333.333 ₫”.</p>
+      <h3>Phần “Thêm chi tiết”</h3>
+      <p class="prose">Danh mục (để xem biểu đồ, ngân sách danh mục), ngày, ghi chú và <b>ảnh hóa đơn</b>. Chụp hóa đơn điện, nước để cả nhóm kiểm tra.</p>
+      <h3>Trang danh sách Thu chi</h3>
+      <ul class="prose">
+        <li><b>Thẻ tóm tắt tháng:</b> nhóm đã chi, đã thu, bạn đã trả hộ, phần của bạn, kèm một câu như “người khác trả hộ bạn 30.000 ₫ → bạn cần trả lại”.</li>
+        <li><b>Mỗi khoản</b> có một câu dễ hiểu: “Lan trả hộ, chia đều 3 người → bạn nợ Lan 30.000 ₫”.</li>
+        <li><b>Nút lọc</b> (biểu tượng phễu): tìm theo nội dung, lọc khoản chi/thu, danh mục, người trả, cả năm.</li>
+        <li><b>⋮ trên mỗi khoản</b> để sửa hoặc xóa. Xóa xong công nợ tự tính lại.</li>
+      </ul>
+    </section>
+
+    <section id="cong-no">
+      <h2>Công nợ: ai nợ ai</h2>
+      <p class="lead">Đây là trang quan trọng nhất. Nó cộng dồn tất cả từ lúc lập nhóm: đơn hàng, khoản chi, khoản thu, quỹ, và các lần trả nợ.</p>
+      <h3>Công thức</h3>
+      <div class="formula">&nbsp;&nbsp;Bạn đã trả hộ nhóm (đơn, khoản chi, tiền góp quỹ đã dùng)<br>− Phần chi bạn phải chịu<br>+ Phần tiền thu bạn được chia (người giữ tiền thu phải đưa bạn)<br>− Tiền thu bạn đang giữ (tiền chung, phải chia lại)<br>+ Bạn đã trả nợ − Bạn đã nhận trả nợ<br>= Chênh lệch của bạn</div>
+      <p class="prose">Trang Công nợ hiện đúng bảng cộng trừ này cho riêng bạn, nên bạn thấy được con số cuối cùng từ đâu ra.</p>
+      <ul class="prose">
+        <li><span class="pos">Dương</span>: nhóm còn nợ bạn, bạn sẽ được nhận lại.</li>
+        <li><span class="neg">Âm</span>: bạn đang nợ, cần trả.</li>
+        <li>Cộng chênh lệch của tất cả mọi người <b>luôn bằng 0</b>, vì tiền ai bỏ ra thì đúng bằng tiền người khác phải chịu.</li>
+      </ul>
+      <h3>Gợi ý trả ít lần nhất</h3>
+      <p class="prose">Người nợ nhiều nhất trả cho người được nhận nhiều nhất, trừ dần, lặp lại đến hết. Nhờ vậy mỗi người thường chỉ phải chuyển khoản 1–2 lần, không phải trả lẻ cho từng người.</p>
+      <h3>Trang Công nợ có gì</h3>
+      <div class="screen">
+        <div class="bar">TRANG CÔNG NỢ · SẮP THEO VIỆC CẦN LÀM</div>
+        <ul class="parts">
+          <li><span class="k">1</span><div><b>Dòng tóm tắt</b><small>“Bạn đang nợ 120.000 ₫” hoặc “Nhóm còn nợ bạn 150.000 ₫”. Nút <span class="btn">Cách tính?</span> ở góc trên giải thích kèm ví dụ.</small></div></li>
+          <li><span class="k">2</span><div><b>Cần bạn xác nhận</b><small>“Minh báo đã trả bạn 120.000 ₫”. Kiểm tra tài khoản rồi bấm <span class="btn">Đã nhận</span> (trừ nợ) hoặc <span class="btn">Chưa nhận</span> (báo lại cho Minh).</small></div></li>
+          <li><span class="k">3</span><div><b>Việc của bạn</b><small>“Bạn cần trả Lan 30.000 ₫” → <span class="btn">Tôi đã trả</span>. “Lan cần trả bạn…” → <span class="btn">Đã nhận tiền</span> (nhận tiền mặt rồi thì ghi luôn) hoặc <span class="btn">Nhắc trả</span>.</small></div></li>
+          <li><span class="k">4</span><div><b>Giữa các thành viên khác</b><small>Ai trả ai, để cả nhóm cùng biết.</small></div></li>
+          <li><span class="k">5</span><div><b>Chi tiết từng người</b> (bấm để mở)<small>Mỗi người đã bỏ ra bao nhiêu, phải chịu bao nhiêu. Người đã rời nhóm hiện chữ “đã rời nhóm”.</small></div></li>
+          <li><span class="k">6</span><div><b>Lịch sử trả nợ</b> (bấm để mở)<small>Các lần trả, đã xác nhận hay đang chờ.</small></div></li>
+        </ul>
+      </div>
+      <h3>Quy trình trả nợ</h3>
+      <div class="flow">
+        <div class="node"><b>Người nợ chuyển tiền</b>Chuyển khoản hoặc đưa tiền mặt.</div>
+        <div class="arrow" aria-hidden="true">→</div>
+        <div class="node"><b>Bấm “Tôi đã trả”</b>Sửa số tiền nếu chỉ trả trước một phần, ghi chú “CK MB”.</div>
+        <div class="arrow" aria-hidden="true">→</div>
+        <div class="node"><b>Người nhận có thông báo</b>Bấm vào là mở thẳng trang Công nợ, mục “Cần bạn xác nhận”.</div>
+        <div class="arrow" aria-hidden="true">→</div>
+        <div class="node"><b>Bấm “Đã nhận”</b>Nợ được trừ, người trả nhận thông báo đã xác nhận.</div>
+      </div>
+      <p class="note tip"><b>Vì sao phải xác nhận:</b> nếu chỉ cần người nợ tự bấm là xong, ai cũng có thể xóa nợ mà chưa chuyển tiền. Trong lúc chờ xác nhận, số tiền đó không bị tính hai lần: phần “còn phải trả” đã trừ khoản đang chờ.</p>
+    </section>
+
+    <section id="thu-tinh">
+      <h2>Thử tính</h2>
+      <p class="lead">Sửa số bên dưới để xem app sẽ tính công nợ ra sao. Nhóm 3 người, mọi khoản chia đều. Đây là bản rút gọn, dùng đúng công thức của app.</p>
+      <div class="calc">
+        <div class="grid">
+          <div>
+            <h4>Khoản chi / đơn hàng</h4>
+            <div id="exp"></div>
+            <button class="add" id="addExp" type="button">+ Thêm khoản</button>
+          </div>
+          <div>
+            <h4>Tiền mỗi người đã nạp quỹ</h4>
+            <div id="dep"></div>
+            <p style="font-size:.85rem;color:var(--muted)">Khoản chọn người trả là “Quỹ nhóm” sẽ lấy tiền từ quỹ theo tỷ lệ góp.</p>
+          </div>
+        </div>
+        <div class="result" id="out" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section id="ngan-sach">
+      <h2>Ngân sách và cảnh báo</h2>
+      <p class="lead">Đặt giới hạn để cả nhóm biết khi nào sắp tiêu lố.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Loại</th><th>Đặt ở đâu</th><th>Tính gì</th></tr></thead>
+        <tbody>
+          <tr><td>Ngân sách tháng</td><td>⋮ → Sửa nhóm, ngân sách, thời gian</td><td>Tổng đơn hàng + khoản chi trong tháng</td></tr>
+          <tr><td>Ngân sách tuần</td><td>Cùng chỗ trên</td><td>Từ thứ Hai đến Chủ nhật</td></tr>
+          <tr><td>Ngân sách danh mục</td><td>⋮ → Ngân sách theo danh mục</td><td>VD Điện nước tối đa 500.000 ₫/tháng</td></tr>
+          <tr><td>Ngân sách cá nhân</td><td>Tài khoản → Thiết lập cá nhân</td><td>Đơn mua riêng + phần mình chịu ở mọi nhóm</td></tr>
+        </tbody>
+      </table></div>
+      <p>Khi chạm <b>80%</b> và khi <b>vượt 100%</b>, app gửi cảnh báo cho cả nhóm (ngân sách cá nhân thì chỉ báo bạn). Mỗi mốc chỉ báo một lần mỗi kỳ để không bị làm phiền.</p>
+      <p class="prose">Nhóm còn có thể đặt <b>thời gian hoạt động</b> (VD chuyến đi Đà Lạt 1/12 – 4/12) để biết nhóm dùng cho giai đoạn nào.</p>
+    </section>
+
+    <section id="xem-lai">
+      <h2>Thống kê, nhật ký, báo cáo</h2>
+      <ul class="prose">
+        <li><b>Thống kê:</b> biểu đồ chi và thu theo ngày trong tháng, 8 tuần gần nhất, 12 tháng trong năm hoặc 5 năm. Thu gồm khoản thu và tiền nạp quỹ.</li>
+        <li><b>Nhật ký nhóm:</b> ai thêm khoản chi, sửa, xóa, vào nhóm, rời nhóm, đổi ngân sách… Có ngày giờ, dùng khi có tranh cãi “ai sửa khoản này”.</li>
+        <li><b>Xuất Excel / PDF:</b> menu ⋮ → Xuất tháng đang xem. Có danh sách từng khoản, mỗi người trả và chịu bao nhiêu, gợi ý trả nợ. Tiện gửi vào nhóm chat cuối tháng.</li>
+        <li><b>Thông báo:</b> chuông ở góc trên. Thông báo nổi hiện ở đầu màn hình 5 giây, có nút đóng và nút <span class="btn">Xem</span> mở đúng trang. Tắt thông báo nổi trong Thiết lập cá nhân nếu thấy phiền.</li>
+      </ul>
+    </section>
+
+    <section id="thanh-vien">
+      <h2>Vào, rời, xóa nhóm</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Tình huống</th><th>Công nợ xử lý thế nào</th></tr></thead>
+        <tbody>
+          <tr><td>Bạn mới vào nhóm</td><td>Chỉ chịu các đơn đặt <b>sau khi</b> vào. Không phải trả phần của các đơn cũ.</td></tr>
+          <tr><td>Một người rời nhóm hoặc bị xóa khỏi nhóm</td><td>Nợ cũ vẫn giữ, hiện “đã rời nhóm” trong Công nợ. Vẫn ghi nhận được khi họ trả. Các đơn sau đó không tính cho họ.</td></tr>
+          <tr><td>Người đã rời vào lại</td><td>Nợ cũ giữ nguyên như trước, không bị tính lại từ đầu.</td></tr>
+          <tr><td>Xóa tài khoản</td><td>Tên đổi thành “Người dùng đã xóa”, các khoản cũ vẫn còn để công nợ cả nhóm không sai.</td></tr>
+          <tr><td>Xóa nhóm (chỉ trưởng nhóm)</td><td>Phải dùng hết hoặc chia lại quỹ trước. Nên thanh toán hết công nợ trước khi xóa.</td></tr>
+        </tbody>
+      </table></div>
+      <p class="note good"><b>Tóm lại:</b> rời nhóm không “trốn” được nợ, và người mới vào không phải gánh nợ của người cũ.</p>
+    </section>
+
+    <section id="vi-du">
+      <h2>Ví dụ trọn một tháng: phòng 302</h2>
+      <p class="lead">An, Bình, Chi ở chung. Tháng 11 có các khoản sau:</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Khoản</th><th>Ai bỏ tiền</th><th class="r">Số tiền</th><th>Chia</th></tr></thead>
+        <tbody>
+          <tr><td>Tiền nhà</td><td>An</td><td class="r num">3.000.000</td><td>Đều 3 người</td></tr>
+          <tr><td>Tiền điện</td><td>Bình</td><td class="r num">450.000</td><td>Đều 3 người</td></tr>
+          <tr><td>Chi nạp quỹ</td><td>Chi</td><td class="r num">300.000</td><td>(vào quỹ)</td></tr>
+          <tr><td>Đơn gạo, nước trả bằng quỹ</td><td>Quỹ (tiền của Chi)</td><td class="r num">240.000</td><td>Đều 3 người</td></tr>
+          <tr><td>Bán ve chai (khoản thu)</td><td>Bình giữ</td><td class="r num">30.000</td><td>Đều 3 người</td></tr>
+        </tbody>
+      </table></div>
+      <p>Mỗi người chịu: 1.000.000 + 150.000 + 80.000 − 10.000 = <b class="num">1.220.000 ₫</b>.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Người</th><th class="r">Đã bỏ ra</th><th class="r">Phải chịu</th><th class="r">Chênh lệch</th></tr></thead>
+        <tbody>
+          <tr><td>An</td><td class="r num">3.000.000</td><td class="r num">1.220.000</td><td class="r num pos">+1.780.000</td></tr>
+          <tr><td>Bình</td><td class="r num">450.000 − 30.000 = 420.000</td><td class="r num">1.220.000</td><td class="r num neg">−800.000</td></tr>
+          <tr><td>Chi</td><td class="r num">240.000 (quỹ đã dùng)</td><td class="r num">1.220.000</td><td class="r num neg">−980.000</td></tr>
+        </tbody>
+      </table></div>
+      <p>Tổng: 1.780.000 − 800.000 − 980.000 = 0 ₫. App gợi ý: <b>Chi trả An 980.000 ₫</b>, <b>Bình trả An 800.000 ₫</b>. Quỹ còn 60.000 ₫ vẫn là của Chi, chưa tính vào công nợ.</p>
+    </section>
+
+    <section id="hoi-dap">
+      <h2>Hỏi đáp</h2>
+      <details class="faq"><summary>Tôi nạp quỹ, bạn tôi dùng quỹ đặt đơn, sao tôi không bị trừ?</summary><p>Tiền quỹ là tiền bạn góp, nên khi quỹ trả đơn, phần tiền của bạn được tính như bạn trả hộ cả nhóm. Bạn được nhận lại, người chưa góp phải trả phần của họ. Xem dòng “có X ₫ tiền góp quỹ đã dùng” ở phần Thành viên.</p></details>
+      <details class="faq"><summary>Bạn tôi đã trả nợ, sao trang nhóm vẫn hiện còn nợ?</summary><p>Số chỉ về 0 ₫ khi người nhận đã bấm “Đã nhận” (hoặc tự ghi “Đã nhận tiền”). Trong lúc chờ xác nhận, khoản đó nằm ở mục “Cần bạn xác nhận” của người nhận trong trang Công nợ.</p></details>
+      <details class="faq"><summary>Đã chuyển tiền nhưng bạn tôi chưa bấm xác nhận?</summary><p>Khoản đó nằm ở “Đang chờ xác nhận”. Bạn của bạn đã có thông báo. Nếu báo nhầm, bạn có thể bấm Hủy. Nếu họ bấm “Chưa nhận”, bạn sẽ được báo lại để kiểm tra.</p></details>
+      <details class="faq"><summary>Có cần ghi lại đơn mua trong app vào Thu chi không?</summary><p>Không. Đơn mua cho nhóm đã được tính tự động. Ghi lại sẽ bị tính hai lần.</p></details>
+      <details class="faq"><summary>Chia 100.000 cho 3 người sao ra 33.334 + 33.333 + 33.333?</summary><p>Không ai trả được 33.333,33 ₫. App làm tròn xuống rồi dồn phần lẻ cho một người để tổng đúng 100.000, không thừa không thiếu đồng nào.</p></details>
+      <details class="faq"><summary>Ghi sai một khoản thì sao?</summary><p>Bấm ⋮ trên khoản đó để sửa hoặc xóa (người tạo, người trả, trưởng hoặc phó nhóm). Công nợ tự tính lại ngay, và nhật ký ghi lại ai đã sửa.</p></details>
+      <details class="faq"><summary>Đơn bị hủy hoặc trả hàng thì công nợ thế nào?</summary><p>Đơn đó không còn tính vào chi tiêu và công nợ. Nếu trả bằng quỹ thì tiền tự về quỹ. Nếu đã chuyển khoản thì shop hoàn tiền cho người đặt.</p></details>
+      <details class="faq"><summary>Tôi không muốn nhận thông báo nổi liên tục?</summary><p>Vào Tài khoản → Thiết lập cá nhân → tắt “Hiện thông báo nổi”. Thông báo vẫn có trong chuông.</p></details>
+    </section>
+  </main>
+</div>
+
+<script>
+(() => {
+  const people = ['An', 'Bình', 'Chi'];
+  const fmt = (n) => Math.round(n).toLocaleString('vi-VN') + ' ₫';
+  const exps = [
+    { title: 'Tiền điện', payer: 'An', amount: 300000 },
+    { title: 'Đi chợ', payer: 'Bình', amount: 90000 },
+    { title: 'Đơn gạo trả bằng quỹ', payer: 'Quỹ nhóm', amount: 120000 },
+  ];
+  const deps = { An: 0, Bình: 0, Chi: 150000 };
+  const expEl = document.getElementById('exp');
+  const depEl = document.getElementById('dep');
+  const out = document.getElementById('out');
+
+  function renderInputs() {
+    expEl.innerHTML = '';
+    exps.forEach((e, i) => {
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.innerHTML = `<input id="t${i}" aria-label="Nội dung" value="${e.title.replace(/"/g, '&quot;')}">
+        <select id="p${i}" aria-label="Ai bỏ tiền">${[...people, 'Quỹ nhóm'].map((p) => `<option${p === e.payer ? ' selected' : ''}>${p}</option>`).join('')}</select>
+        <input id="a${i}" aria-label="Số tiền" type="number" min="0" step="1000" value="${e.amount}">
+        <button class="x" type="button" aria-label="Xóa khoản">×</button>`;
+      row.querySelector('input').oninput = (ev) => { e.title = ev.target.value; };
+      row.querySelector('select').onchange = (ev) => { e.payer = ev.target.value; calc(); };
+      row.querySelector('input[type=number]').oninput = (ev) => { e.amount = Number(ev.target.value) || 0; calc(); };
+      row.querySelector('.x').onclick = () => { exps.splice(i, 1); renderInputs(); calc(); };
+      expEl.appendChild(row);
+    });
+    depEl.innerHTML = '';
+    people.forEach((p) => {
+      const row = document.createElement('div');
+      row.className = 'row dep';
+      row.innerHTML = `<label for="d${p}">${p} nạp</label><input id="d${p}" type="number" min="0" step="10000" value="${deps[p]}">`;
+      row.querySelector('input').oninput = (ev) => { deps[p] = Number(ev.target.value) || 0; calc(); };
+      depEl.appendChild(row);
+    });
+  }
+
+  function calc() {
+    const paid = Object.fromEntries(people.map((p) => [p, 0]));
+    const owed = Object.fromEntries(people.map((p) => [p, 0]));
+    const left = { ...deps };
+    let fundShort = 0;
+    for (const e of exps) {
+      if (e.amount <= 0) continue;
+      if (e.payer === 'Quỹ nhóm') {
+        const total = people.reduce((s, p) => s + Math.max(0, left[p]), 0);
+        const use = Math.min(e.amount, total);
+        fundShort += e.amount - use;
+        if (use > 0) people.forEach((p) => { const part = use * Math.max(0, left[p]) / total; paid[p] += part; left[p] -= part; });
+        people.forEach((p) => { owed[p] += use / people.length; });
+      } else {
+        paid[e.payer] += e.amount;
+        people.forEach((p) => { owed[p] += e.amount / people.length; });
+      }
+    }
+    const net = people.map((p) => ({ p, v: paid[p] - owed[p] }));
+    const cred = net.filter((x) => x.v > 0.5).map((x) => ({ ...x })).sort((a, b) => b.v - a.v);
+    const debt = net.filter((x) => x.v < -0.5).map((x) => ({ p: x.p, v: -x.v })).sort((a, b) => b.v - a.v);
+    const tr = [];
+    let i = 0, j = 0;
+    while (i < cred.length && j < debt.length) {
+      const x = Math.min(cred[i].v, debt[j].v);
+      if (x >= 1) tr.push(`${debt[j].p} trả ${cred[i].p} <b class="num">${fmt(x)}</b>`);
+      cred[i].v -= x; debt[j].v -= x;
+      if (cred[i].v < 1) i++;
+      if (debt[j].v < 1) j++;
+    }
+    out.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Người</th><th class="r">Đã bỏ ra</th><th class="r">Phải chịu</th><th class="r">Chênh lệch</th></tr></thead><tbody>${
+      net.map((x) => `<tr><td>${x.p}</td><td class="r num">${fmt(paid[x.p])}</td><td class="r num">${fmt(owed[x.p])}</td><td class="r num ${x.v > 0.5 ? 'pos' : x.v < -0.5 ? 'neg' : ''}">${x.v > 0.5 ? '+' : ''}${fmt(x.v)}</td></tr>`).join('')
+    }</tbody></table></div>
+    <b>Gợi ý trả:</b>${tr.length ? `<ul class="transfers">${tr.map((t) => `<li>${t}</li>`).join('')}</ul>` : ' không ai nợ ai.'}
+    ${fundShort > 0 ? `<p class="note warn">Quỹ không đủ: thiếu ${fmt(fundShort)}. Trong app, đơn trả bằng quỹ bị chặn khi quỹ không đủ tiền.</p>` : ''}
+    <p style="font-size:.85rem;color:var(--muted)">Quỹ còn lại: ${people.map((p) => `${p} ${fmt(Math.max(0, left[p]))}`).join(' · ')} (chưa tính vào công nợ).</p>`;
+  }
+
+  document.getElementById('addExp').onclick = () => { exps.push({ title: 'Khoản mới', payer: 'An', amount: 100000 }); renderInputs(); calc(); };
+  renderInputs();
+  calc();
+
+  // Đánh dấu mục đang đọc trong mục lục
+  const links = [...document.querySelectorAll('nav.toc a')];
+  const obs = new IntersectionObserver((entries) => {
+    entries.forEach((en) => {
+      if (en.isIntersecting) links.forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + en.target.id));
+    });
+  }, { rootMargin: '-30% 0px -60% 0px' });
+  document.querySelectorAll('main section').forEach((s) => obs.observe(s));
+})();
+</script>

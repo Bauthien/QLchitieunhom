@@ -124,7 +124,12 @@ public class GroupReportController(AppDbContext db, IMemoryCache cache, GroupMon
                 e.PaidBy!.FullName, e.Amount, e.Note)))
             .OrderBy(x => x.Date).ToList();
 
-        var (paid, owed, _) = await money.LedgerAsync(t.GroupId, start, end); // trả hộ + tiền góp quỹ đã dùng
+        var ledger = await money.LedgerAsync(t.GroupId, start, end);
+        // Báo cáo gộp khoản thu vào: đã trả = trả hộ − tiền thu đang giữ, phải chịu = phần chi − phần thu được chia
+        var paid = ledger.Paid.Keys.Concat(ledger.IncomeHeld.Keys).Distinct()
+            .ToDictionary(k => k, k => ledger.Paid.GetValueOrDefault(k) - ledger.IncomeHeld.GetValueOrDefault(k));
+        var owed = ledger.Owed.Keys.Concat(ledger.IncomeShare.Keys).Distinct()
+            .ToDictionary(k => k, k => ledger.Owed.GetValueOrDefault(k) - ledger.IncomeShare.GetValueOrDefault(k));
         var members = g.Members.Select(m => new MemberRow(m.User!.FullName, paid.GetValueOrDefault(m.UserId), owed.GetValueOrDefault(m.UserId))).ToList();
         var (_, transfers) = await money.DebtsAsync(t.GroupId);
         return new Report(g.Name, orders.Sum(o => o.TotalAmount) + expenses.Where(e => e.Type == ExpenseType.Expense).Sum(e => e.Amount),

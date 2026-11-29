@@ -418,17 +418,55 @@ class _GroupDebtsScreenState extends State<GroupDebtsScreen> {
             ],
           ),
           if (mine != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              'Tính từ trước đến nay (cả đơn hàng nhóm, khoản chi, khoản thu): bạn đã bỏ ra ${Fmt.money(mine.paid)}, phần của bạn ${Fmt.money(mine.owed)}'
-              '${net.abs() >= 1 ? ' → chênh lệch ${net > 0 ? '+' : '−'}${Fmt.money(net.abs())}' : ''}.',
-              style: TextStyle(color: AppColors.textSecondary),
-            ),
+            const SizedBox(height: 10),
+            Text('Cách ra con số này (tính từ trước đến nay):', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+            const SizedBox(height: 4),
+            _line('+', 'Bạn đã trả hộ nhóm', mine.paid, 'đơn hàng, khoản chi, tiền góp quỹ đã dùng'),
+            _line('−', 'Phần chi bạn phải chịu', mine.owed, null),
+            if (mine.incomeShare > 0) _line('+', 'Phần tiền thu bạn được chia', mine.incomeShare, 'người giữ tiền thu phải đưa bạn'),
+            if (mine.incomeHeld > 0) _line('−', 'Tiền thu bạn đang giữ', mine.incomeHeld, 'tiền chung, phải chia lại cho mọi người'),
+            if (mine.settledOut > 0) _line('+', 'Bạn đã trả nợ', mine.settledOut, null),
+            if (mine.settledIn > 0) _line('−', 'Bạn đã nhận trả nợ', mine.settledIn, null),
+            const Divider(height: 14),
+            _line('=', net.abs() < 1 ? 'Sòng phẳng' : (net > 0 ? 'Bạn được nhận lại' : 'Bạn còn nợ'), net.abs(), null, bold: true, color: color),
           ],
         ],
       ),
     );
   }
+
+  /// Một dòng trong bảng cộng trừ: dấu, tên, số tiền, giải thích nhỏ.
+  Widget _line(String sign, String label, double value, String? hint, {bool bold = false, Color? color}) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 2),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 18,
+          child: Text(sign, style: TextStyle(fontWeight: FontWeight.w800, color: color ?? AppColors.textSecondary)),
+        ),
+        Expanded(
+          child: Text.rich(
+            TextSpan(
+              text: label,
+              style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w500, color: color),
+              children: [
+                if (hint != null)
+                  TextSpan(
+                    text: '  ($hint)',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: AppColors.textSecondary),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        Text(
+          Fmt.money(value),
+          style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w600, color: color, fontFeatures: const [FontFeature.tabularFigures()]),
+        ),
+      ],
+    ),
+  );
 
   Widget _taskCard({
     required IconData icon,
@@ -482,7 +520,16 @@ class _GroupDebtsScreenState extends State<GroupDebtsScreen> {
       b.userId == me ? '${b.name} (bạn)' : (b.isMember ? b.name : '${b.name} (đã rời nhóm)'),
       style: const TextStyle(fontWeight: FontWeight.w600),
     ),
-    subtitle: Text('Đã trả hộ ${Fmt.money(b.paid)} · phải chịu ${Fmt.money(b.owed)}'),
+    subtitle: Text(
+      [
+        'Trả hộ ${Fmt.money(b.paid)}',
+        'chịu ${Fmt.money(b.owed)}',
+        if (b.incomeHeld > 0) 'giữ tiền thu ${Fmt.money(b.incomeHeld)}',
+        if (b.incomeShare > 0) 'được chia thu ${Fmt.money(b.incomeShare)}',
+        if (b.settledOut > 0) 'đã trả nợ ${Fmt.money(b.settledOut)}',
+        if (b.settledIn > 0) 'đã nhận ${Fmt.money(b.settledIn)}',
+      ].join(' · '),
+    ),
     trailing: Column(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.end,

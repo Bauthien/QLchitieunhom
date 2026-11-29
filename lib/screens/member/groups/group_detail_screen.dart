@@ -525,6 +525,14 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                         if (g.monthly.isNotEmpty) ...[const SizedBox(height: 12), _monthlyChart(g)],
                         if (g.byCategory.isNotEmpty) ...[const SizedBox(height: 12), _chart(g)],
                         SectionTitle('Thành viên (${g.members.length})', actionText: '+ Thêm bạn', onAction: () => _addFriends(g)),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text(
+                            'Số bên phải là công nợ hiện tại của mỗi người (tính cả các tháng, đã trừ các lần trả nợ đã xác nhận). '
+                            'Trả xong thì về 0 ₫.',
+                            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                          ),
+                        ),
                         Card(
                           child: Column(
                             children: [
@@ -1215,7 +1223,14 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
   );
 
   Widget _memberTile(GroupDetail g, GroupMemberStat m) {
-    final positive = m.balance >= 0;
+    // Bên phải: công nợ hiện tại (đã trừ các lần trả nợ) nên ai trả xong là về 0, ai được chia khoản thu thì hiện được nhận lại
+    final net = m.debtNet;
+    final settled = net.abs() < 1;
+    final (label, color) = settled
+        ? ('Đã sòng phẳng', AppColors.textSecondary)
+        : net > 0
+        ? ('Được nhận lại', AppColors.success)
+        : ('Còn nợ', AppColors.danger);
     final canRemove = g.canManage && !m.isOwner && (g.isOwner || !m.isCoAdmin);
     return ListTile(
       onTap: () => _showMember(g, m),
@@ -1236,7 +1251,11 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
           ],
         ],
       ),
-      subtitle: Text('Đã trả hộ ${Fmt.money(m.paid)} · ${m.orderCount} khoản${m.fundUsed > 0 ? ' (có ${Fmt.money(m.fundUsed)} tiền góp quỹ đã dùng)' : ''}'),
+      subtitle: Text(
+        'Tháng ${g.month}: đã trả hộ ${Fmt.money(m.paid)} · ${m.orderCount} khoản'
+        '${m.fundUsed > 0 ? ' · góp quỹ đã dùng ${Fmt.money(m.fundUsed)}' : ''}'
+        '${m.incomeHeld > 0 ? ' · đang giữ tiền thu ${Fmt.money(m.incomeHeld)}' : ''}',
+      ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1244,10 +1263,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(positive ? 'Được nhận lại' : 'Cần đóng thêm', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+              Text(label, style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
               Text(
-                Fmt.money(m.balance.abs()),
-                style: TextStyle(fontWeight: FontWeight.w800, color: positive ? AppColors.success : AppColors.danger),
+                Fmt.money(settled ? 0 : net.abs()),
+                style: TextStyle(fontWeight: FontWeight.w800, color: color),
               ),
             ],
           ),

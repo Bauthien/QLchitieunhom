@@ -111,8 +111,11 @@ public class GroupsController(AppDbContext db, RealtimeNotifier realtime, Notifi
         var share = memberIds.Count == 0 ? 0 : Math.Round(total / memberIds.Count);
 
         // Trong tháng: ai đã bỏ tiền ra (trả hộ + tiền góp quỹ đã được dùng), phải chịu bao nhiêu
-        var (paid, owed, fundUsed) = await money.LedgerAsync(id, start, end);
+        var ledger = await money.LedgerAsync(id, start, end);
+        var (paid, owed, fundUsed, incomeHeld, _) = ledger;
 
+        // Công nợ hiện tại (từ trước đến nay, đã trừ các lần trả nợ đã xác nhận): trả xong thì về 0
+        var (debtBalances, debtTransfers) = await money.DebtsAsync(id);
         var members = g.Members.Select(m => new
         {
             m.UserId, name = m.User!.FullName, email = m.User.Email, avatarUrl = m.User.AvatarUrl, m.JoinedAt,
@@ -120,7 +123,9 @@ public class GroupsController(AppDbContext db, RealtimeNotifier realtime, Notifi
             paid = paid.GetValueOrDefault(m.UserId) - fundUsed.GetValueOrDefault(m.UserId),
             fundUsed = fundUsed.GetValueOrDefault(m.UserId),
             orderCount = orders.Count(o => o.UserId == m.UserId && o.PaymentMethod != PaymentMethods.Fund) + spendExpenses.Count(e => e.PaidById == m.UserId),
-            balance = paid.GetValueOrDefault(m.UserId) - owed.GetValueOrDefault(m.UserId), // tính cả tiền góp quỹ đã dùng; > 0: được nhận lại, < 0: cần đóng thêm
+            debtNet = debtBalances.FirstOrDefault(b => b.UserId == m.UserId)?.Net ?? 0,
+            incomeHeld = incomeHeld.GetValueOrDefault(m.UserId),
+            balance = ledger.Net(m.UserId), // tính cả tiền góp quỹ đã dùng; > 0: được nhận lại, < 0: cần đóng thêm
         }).OrderByDescending(x => x.paid).ToList();
 
         // 6 tháng gần nhất (đơn hàng + khoản chi tự ghi)
@@ -146,7 +151,6 @@ public class GroupsController(AppDbContext db, RealtimeNotifier realtime, Notifi
         var catBudgets = await db.GroupCategoryBudgets.Where(c => c.GroupId == id).OrderBy(c => c.Category).ToListAsync();
 
         // Công nợ của chính mình (tính từ trước đến nay) và số khoản trả nợ đang chờ mình xác nhận
-        var (debtBalances, debtTransfers) = await money.DebtsAsync(id);
         var myNet = debtBalances.FirstOrDefault(b => b.UserId == uid)?.Net ?? 0;
         var pendingForMe = await db.Settlements.CountAsync(s => s.GroupId == id && s.ToUserId == uid && s.Status == "Pending");
         var myTransfers = debtTransfers.Where(t => t.FromUserId == uid || t.ToUserId == uid)

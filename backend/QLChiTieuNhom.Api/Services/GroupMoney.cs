@@ -30,12 +30,23 @@ public class GroupMoney(AppDbContext db, NotificationService notify)
         (await SpendingByCategoryAsync(groupId, from, to)).Values.Sum();
 
     /// <param name="IsMember">false: đã rời / bị xóa khỏi nhóm nhưng còn công nợ cũ.</param>
-    public record Balance(int UserId, string Name, string? AvatarUrl, decimal Paid, decimal Owed, decimal SettledOut, decimal SettledIn, decimal Net, bool IsMember);
+    /// <param name="Paid">Đã trả hộ (đơn, khoản chi, tiền góp quỹ đã dùng).</param>
+    /// <param name="Owed">Phần chi phải chịu.</param>
+    /// <param name="IncomeHeld">Tiền thu mình đang giữ (bán ve chai...), phải chia lại cho mọi người.</param>
+    /// <param name="IncomeShare">Phần tiền thu mình được chia.</param>
+    public record Balance(int UserId, string Name, string? AvatarUrl, decimal Paid, decimal Owed, decimal IncomeHeld, decimal IncomeShare,
+        decimal SettledOut, decimal SettledIn, decimal Net, bool IsMember);
     public record Transfer(int FromUserId, string FromName, int ToUserId, string ToName, decimal Amount);
 
     /// <summary>Sổ tiền của nhóm trong một khoảng: ai đã bỏ tiền ra (Paid, gồm cả tiền góp quỹ đã được dùng), ai phải chịu (Owed).</summary>
     /// <param name="FundUsed">Phần tiền góp quỹ của từng người đã được dùng để trả đơn (đã cộng sẵn trong Paid).</param>
-    public record Ledger(Dictionary<int, decimal> Paid, Dictionary<int, decimal> Owed, Dictionary<int, decimal> FundUsed);
+    /// <param name="IncomeHeld">Tiền thu từng người đang giữ; <param name="IncomeShare">phần tiền thu từng người được chia.</param></param>
+    public record Ledger(Dictionary<int, decimal> Paid, Dictionary<int, decimal> Owed, Dictionary<int, decimal> FundUsed,
+        Dictionary<int, decimal> IncomeHeld, Dictionary<int, decimal> IncomeShare)
+    {
+        /// <summary>Chênh lệch (chưa tính trả nợ): trả hộ − phần chi + phần thu được chia − tiền thu đang giữ.</summary>
+        public decimal Net(int id) => Paid.GetValueOrDefault(id) - Owed.GetValueOrDefault(id) + IncomeShare.GetValueOrDefault(id) - IncomeHeld.GetValueOrDefault(id);
+    }
 
     /// <summary>
     /// Tính sổ tiền trong [from, to) (để trống = từ trước đến nay):
@@ -51,6 +62,8 @@ public class GroupMoney(AppDbContext db, NotificationService notify)
         var paid = new Dictionary<int, decimal>();
         var owed = new Dictionary<int, decimal>();
         var fundUsed = new Dictionary<int, decimal>();
+        var incomeHeld = new Dictionary<int, decimal>();
+        var incomeShare = new Dictionary<int, decimal>();
         static void Add(Dictionary<int, decimal> d, int id, decimal v) => d[id] = d.GetValueOrDefault(id) + v;
 
         var orders = await db.Orders.Where(o => o.GroupId == groupId && o.Status != OrderStatus.Cancelled
@@ -72,11 +85,12 @@ public class GroupMoney(AppDbContext db, NotificationService notify)
         var expenses = await db.GroupExpenses.Include(e => e.Shares).Where(e => e.GroupId == groupId && e.Date >= f && e.Date < t).ToListAsync();
         foreach (var e in expenses)
         {
-            var sign = e.Type == ExpenseType.Income ? -1 : 1; // khoản thu: ngược chiều khoản chi
-            Add(paid, e.PaidById, sign * e.Amount);
-            foreach (var s in e.Shares) Add(owed, s.UserId, sign * s.Amount);
+            // Khoản thu ngược chiều khoản chi: người giữ tiền nợ lại mọi người phần của họ
+            var income = e.Type == ExpenseType.Income;
+            Add(income ? incomeHeld : paid, e.PaidById, e.Amount);
+            foreach (var s in e.Shares) Add(income ? incomeShare : owed, s.UserId, s.Amount);
         }
-        return new Ledger(paid, owed, fundUsed);
+        return new Ledger(paid, owed, fundUsed, incomeHeld, incomeShare);
     }
 
     /// <summary>Một đơn trả bằng quỹ: lấy bao nhiêu tiền góp của từng người.</summary>
@@ -122,12 +136,13 @@ public class GroupMoney(AppDbContext db, NotificationService notify)
 
     /// <summary>
     /// Công nợ từ trước đến nay. Net > 0: nhóm nợ người này (được nhận lại); Net &lt; 0: người này còn nợ.
-    /// Net = đã bỏ ra (trả hộ + tiền góp quỹ đã dùng) − phải chịu + đã trả nợ − đã nhận trả nợ. Xem <see cref="LedgerAsync"/>.
+    /// Net = trả hộ (gồm tiền góp quỹ đã dùng) − phần chi phải chịu + phần tiền thu được chia − tiền thu đang giữ + đã trả nợ − đã nhận trả nợ. Xem <see cref="LedgerAsync"/>.
     /// </summary>
     public async Task<(List<Balance> balances, List<Transfer> transfers)> DebtsAsync(int groupId)
     {
         var memberIds = await db.GroupMembers.Where(m => m.GroupId == groupId).Select(m => m.UserId).ToListAsync();
-        var (paid, owed, _) = await LedgerAsync(groupId);
+        var ledger = await LedgerAsync(groupId);
+        var (paid, owed, _, held, share) = ledger;
         void Add(Dictionary<int, decimal> d, int id, decimal v) => d[id] = d.GetValueOrDefault(id) + v;
 
         var settled = await db.Settlements.Where(s => s.GroupId == groupId && s.Status == "Confirmed").ToListAsync();
@@ -136,13 +151,13 @@ public class GroupMoney(AppDbContext db, NotificationService notify)
         foreach (var s in settled) { Add(outD, s.FromUserId, s.Amount); Add(inD, s.ToUserId, s.Amount); }
 
         // Người đã rời nhóm nhưng còn dính khoản cũ vẫn được tính
-        var ids = memberIds.Concat(paid.Keys).Concat(owed.Keys).Concat(outD.Keys).Concat(inD.Keys).Distinct().ToList();
+        var ids = memberIds.Concat(paid.Keys).Concat(owed.Keys).Concat(held.Keys).Concat(share.Keys).Concat(outD.Keys).Concat(inD.Keys).Distinct().ToList();
         var names = await db.Users.Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => new { u.FullName, u.AvatarUrl });
         var balances = ids.Select(id =>
         {
-            var p = paid.GetValueOrDefault(id); var w = owed.GetValueOrDefault(id);
             var so = outD.GetValueOrDefault(id); var si = inD.GetValueOrDefault(id);
-            return new Balance(id, names[id].FullName, names[id].AvatarUrl, p, w, so, si, p - w + so - si, memberIds.Contains(id));
+            return new Balance(id, names[id].FullName, names[id].AvatarUrl, paid.GetValueOrDefault(id), owed.GetValueOrDefault(id),
+                held.GetValueOrDefault(id), share.GetValueOrDefault(id), so, si, ledger.Net(id) + so - si, memberIds.Contains(id));
         }).Where(b => memberIds.Contains(b.UserId) || b.Net != 0).OrderByDescending(b => b.Net).ToList();
 
         // Gợi ý trả nợ: người nợ nhiều nhất trả cho người được nhận nhiều nhất, lặp đến hết (ít lần chuyển nhất)

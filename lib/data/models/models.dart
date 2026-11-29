@@ -448,6 +448,12 @@ class GroupMemberStat {
   /// Tiền mình góp quỹ đã được dùng để trả đơn trong tháng (tính như mình trả hộ).
   final double fundUsed;
 
+  /// Công nợ hiện tại (từ trước đến nay, đã trừ các lần trả nợ): > 0 được nhận lại, < 0 còn nợ, 0 đã xong.
+  final double debtNet;
+
+  /// Tiền thu (bán ve chai...) người này đang giữ trong tháng, phải chia lại cho mọi người.
+  final double incomeHeld;
+
   /// Chữ cái đầu của tên (ảnh đại diện giữ chỗ).
   String get initials => name.trim().isEmpty ? '?' : name.trim().split(' ').last[0].toUpperCase();
 
@@ -463,6 +469,8 @@ class GroupMemberStat {
     this.avatarUrl,
     this.joinedAt,
     this.fundUsed = 0,
+    this.debtNet = 0,
+    this.incomeHeld = 0,
   });
 
   factory GroupMemberStat.fromJson(Map<String, dynamic> j) => GroupMemberStat(
@@ -477,6 +485,8 @@ class GroupMemberStat {
         avatarUrl: j['avatarUrl'],
         joinedAt: j['joinedAt'] == null ? null : _dt(j['joinedAt']),
         fundUsed: _d(j['fundUsed']),
+        debtNet: _d(j['debtNet']),
+        incomeHeld: _d(j['incomeHeld']),
       );
 }
 
@@ -848,8 +858,24 @@ class DebtBalance {
   final double net;
   /// false: đã rời / bị xóa khỏi nhóm nhưng công nợ cũ vẫn giữ.
   final bool isMember;
+  /// Tiền thu đang giữ (phải chia lại) và phần tiền thu được chia.
+  final double incomeHeld;
+  final double incomeShare;
+  /// Đã trả nợ cho người khác / đã nhận trả nợ (đã xác nhận).
+  final double settledOut;
+  final double settledIn;
   DebtBalance(
-      {required this.userId, required this.name, this.avatarUrl, required this.paid, required this.owed, required this.net, this.isMember = true});
+      {required this.userId,
+      required this.name,
+      this.avatarUrl,
+      required this.paid,
+      required this.owed,
+      required this.net,
+      this.isMember = true,
+      this.incomeHeld = 0,
+      this.incomeShare = 0,
+      this.settledOut = 0,
+      this.settledIn = 0});
   factory DebtBalance.fromJson(Map<String, dynamic> j) => DebtBalance(
       userId: j['userId'],
       name: j['name'] ?? '',
@@ -857,7 +883,11 @@ class DebtBalance {
       paid: _d(j['paid']),
       owed: _d(j['owed']),
       net: _d(j['net']),
-      isMember: j['isMember'] ?? true);
+      isMember: j['isMember'] ?? true,
+      incomeHeld: _d(j['incomeHeld']),
+      incomeShare: _d(j['incomeShare']),
+      settledOut: _d(j['settledOut']),
+      settledIn: _d(j['settledIn']));
 }
 
 class DebtTransfer {
@@ -1028,12 +1058,24 @@ class ExpenseSummary {
   final double myPaid;
   /// Phần mình phải chịu trong các khoản chi.
   final double myShare;
-  ExpenseSummary({required this.count, required this.totalExpense, required this.totalIncome, required this.myPaid, required this.myShare});
+  /// Tiền thu mình đang giữ / phần tiền thu mình được chia.
+  final double myIncomeHeld;
+  final double myIncomeShare;
+  ExpenseSummary(
+      {required this.count,
+      required this.totalExpense,
+      required this.totalIncome,
+      required this.myPaid,
+      required this.myShare,
+      this.myIncomeHeld = 0,
+      this.myIncomeShare = 0});
   factory ExpenseSummary.fromJson(Map<String, dynamic> j) => ExpenseSummary(
         count: j['count'] ?? 0,
         totalExpense: _d(j['totalExpense']),
         totalIncome: _d(j['totalIncome']),
         myPaid: _d(j['myPaid']),
         myShare: _d(j['myShare']),
+        myIncomeHeld: _d(j['myIncomeHeld']),
+        myIncomeShare: _d(j['myIncomeShare']),
       );
 }

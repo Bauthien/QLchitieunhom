@@ -76,6 +76,7 @@ public class GroupExpensesController(AppDbContext db, GroupMoney money, Notifica
             myPaid = spend.Where(e => e.PaidById == uid).Sum(e => e.Amount),
             myShare = spend.SelectMany(e => e.Shares).Where(s => s.UserId == uid).Sum(s => s.Amount),
             myIncomeShare = income.SelectMany(e => e.Shares).Where(s => s.UserId == uid).Sum(s => s.Amount),
+            myIncomeHeld = income.Where(e => e.PaidById == uid).Sum(e => e.Amount),
         });
     }
 
