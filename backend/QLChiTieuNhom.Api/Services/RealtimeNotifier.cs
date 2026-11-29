@@ -20,6 +20,17 @@ public class RealtimeNotifier(IHubContext<AppHub> hub, ILogger<RealtimeNotifier>
     public Task GroupChanged(int groupId, string action) =>
         Send(hub.Clients.Group($"group-{groupId}"), "groupChanged", new { groupId, action });
 
+    /// <summary>Lời mời kết bạn / chấp nhận / hủy kết bạn: báo cho cả hai người.</summary>
+    /// <param name="action">request / accepted / declined / cancelled / removed</param>
+    public Task FriendChanged(int fromUserId, int toUserId, string action, string? fromName = null) =>
+        Send(hub.Clients.Groups([$"user-{fromUserId}", $"user-{toUserId}"]), "friendChanged",
+            new { fromUserId, toUserId, action, fromName });
+
+    /// <summary>Báo cho người vừa được thêm vào nhóm (họ chưa ở phòng group-{id}).</summary>
+    public Task AddedToGroup(IEnumerable<int> userIds, int groupId, string groupName, string byName) =>
+        Send(hub.Clients.Groups(userIds.Select(id => $"user-{id}").ToList()), "groupChanged",
+            new { groupId, action = "added", groupName, byName });
+
     private async Task Send(IClientProxy clients, string method, object payload)
     {
         try { await clients.SendAsync(method, payload); }

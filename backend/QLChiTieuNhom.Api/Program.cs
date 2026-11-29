@@ -58,6 +58,8 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.AllowAnyOrigin().AllowAn
 builder.Services.AddControllers();
 builder.Services.AddSignalR(); // realtime: đơn hàng, nhóm cập nhật ngay trên mọi máy
 builder.Services.AddScoped<RealtimeNotifier>();
+builder.Services.AddMemoryCache();   // lưu tạm phiên đăng nhập Zalo
+builder.Services.AddHttpClient();    // gọi API của Zalo
 builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<EmailService>();
 builder.Services.AddScoped<FileStorageService>();

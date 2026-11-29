@@ -12,6 +12,8 @@ import '../../widgets/common.dart';
 import '../shared/order_detail_screen.dart';
 import '../shared/profile_screen.dart';
 import 'cart/cart_screen.dart';
+import 'friends/friends_screen.dart';
+import 'groups/group_detail_screen.dart';
 import 'groups/group_list_screen.dart';
 import 'home/home_screen.dart';
 import 'orders/my_orders_screen.dart';
@@ -42,8 +44,34 @@ class _MemberShellState extends State<MemberShell> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => context.read<CartProvider>().load().catchError((_) {}));
     // Realtime: shop xử lý đơn của mình (xác nhận, giao, duyệt trả hàng, hoàn tiền) thì báo ngay
-    _realtime = RealtimeService.instance.events.where((e) => e.isOrder).listen((e) {
-      if (!mounted || e.userId != context.read<AuthProvider>().user?.id) return;
+    _realtime = RealtimeService.instance.events.listen((e) {
+      if (!mounted) return;
+      final me = context.read<AuthProvider>().user?.id;
+      // Bạn bè gửi lời mời / đồng ý kết bạn, hoặc thêm mình vào nhóm
+      if ((e.isFriend && e.toUserId == me && (e.action == 'request' || e.action == 'accepted')) || (e.isGroup && e.action == 'added')) {
+        if (e.isGroup) _groupsKey.currentState?.reload();
+        final text = e.isGroup
+            ? '${e.byName} đã thêm bạn vào nhóm "${e.name}"'
+            : e.action == 'request'
+                ? '${e.name} gửi lời mời kết bạn'
+                : '${e.name} đã đồng ý kết bạn';
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(text),
+          backgroundColor: AppColors.navy,
+          action: SnackBarAction(
+            label: 'Xem',
+            textColor: Colors.white,
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => e.isGroup ? GroupDetailScreen(groupId: e.groupId!) : FriendsScreen(initialTab: e.action == 'request' ? 1 : 0),
+              ),
+            ),
+          ),
+        ));
+        return;
+      }
+      if (!e.isOrder || e.userId != me) return;
       final text = switch (e.action) {
         'status' => 'Đơn ${e.orderCode}: ${OrderStatusInfo.of(e.status ?? '').label}',
         'return-approved' => 'Shop đã chấp nhận trả hàng đơn ${e.orderCode}',
@@ -90,6 +118,11 @@ class _MemberShellState extends State<MemberShell> {
       ProfileScreen(extraTiles: [
         ProfileMenuTile(icon: Icons.receipt_long_rounded, title: 'Đơn hàng của tôi', onTap: () => _select(MemberShell.tabOrders)),
         ProfileMenuTile(icon: Icons.groups_rounded, title: 'Nhóm chi tiêu của tôi', onTap: () => _select(MemberShell.tabGroups)),
+        ProfileMenuTile(
+          icon: Icons.people_alt_rounded,
+          title: 'Bạn bè',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FriendsScreen())),
+        ),
       ]),
     ];
 

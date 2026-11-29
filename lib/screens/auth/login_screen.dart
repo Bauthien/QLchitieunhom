@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -26,6 +27,21 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _loading = false;
   bool _googleLoading = false;
   bool _facebookLoading = false;
+  bool _zaloLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Quay về từ trang Zalo mà lỗi (bấm hủy, Zalo từ chối...): báo cho người dùng
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final auth = context.read<AuthProvider>();
+      final err = auth.pendingLoginError;
+      if (err != null && mounted) {
+        auth.pendingLoginError = null;
+        showSnack(context, err, error: true);
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -62,6 +78,43 @@ class _LoginScreenState extends State<LoginScreen> {
       if (mounted) showSnack(context, e is ApiException ? e.message : 'Đăng nhập Google thất bại: $e', error: true);
     } finally {
       if (mounted) setState(() => _googleLoading = false);
+    }
+  }
+
+  /// Đăng nhập Zalo: server chưa cấu hình thì hiện hướng dẫn, đã cấu hình thì chuyển sang trang Zalo.
+  Future<void> _zalo() async {
+    final auth = context.read<AuthProvider>();
+    setState(() => _zaloLoading = true);
+    try {
+      final cfg = await auth.zaloConfig();
+      if (!mounted) return;
+      if (!cfg.enabled) {
+        await showDialog(
+          context: context,
+          builder: (c) => AlertDialog(
+            icon: const Align(child: _ZaloMark(size: 40)),
+            title: const Text('Chưa bật đăng nhập Zalo'),
+            content: SelectableText(
+              'Cần khai báo ứng dụng Zalo cho máy chủ:\n\n'
+              '1. Vào developers.zalo.me, tạo ứng dụng, bật "Đăng nhập với Zalo".\n'
+              '2. Callback URL điền: ${cfg.callbackUrl}\n'
+              '3. Chép App ID và Secret Key vào backend/QLChiTieuNhom.Api/appsettings.Local.json, mục "Zalo".\n'
+              '4. Chạy lại backend.',
+            ),
+            actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Đã hiểu'))],
+          ),
+        );
+        return;
+      }
+      if (!kIsWeb) {
+        showSnack(context, 'Đăng nhập Zalo hiện dùng trên bản web', error: true);
+        return;
+      }
+      auth.startZaloLogin(); // rời trang, Zalo sẽ đưa về lại app
+    } catch (e) {
+      if (mounted) showSnack(context, e is ApiException ? e.message : 'Đăng nhập Zalo thất bại: $e', error: true);
+    } finally {
+      if (mounted) setState(() => _zaloLoading = false);
     }
   }
 
@@ -134,6 +187,14 @@ class _LoginScreenState extends State<LoginScreen> {
                 : const Icon(Icons.facebook_rounded, color: Color(0xFF1877F2)),
             label: const Text('Đăng nhập bằng Facebook'),
           ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: _zaloLoading ? null : _zalo,
+            icon: _zaloLoading
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const _ZaloMark(),
+            label: const Text('Đăng nhập bằng Zalo'),
+          ),
           const SizedBox(height: 18),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             const Text('Chưa có tài khoản?', style: TextStyle(color: AppColors.textSecondary)),
@@ -168,6 +229,20 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
   }
+}
+
+/// Biểu tượng Zalo đơn giản: ô vuông bo góc màu xanh Zalo, chữ Z trắng.
+class _ZaloMark extends StatelessWidget {
+  final double size;
+  const _ZaloMark({this.size = 20});
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: const Color(0xFF0068FF), borderRadius: BorderRadius.circular(size * 0.25)),
+        child: Text('Z', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: size * 0.62, height: 1)),
+      );
 }
 
 class _GoogleMark extends StatelessWidget {

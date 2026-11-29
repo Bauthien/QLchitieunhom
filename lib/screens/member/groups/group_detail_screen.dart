@@ -14,6 +14,7 @@ import '../../../widgets/common.dart';
 import '../../../widgets/pagination_bar.dart';
 import '../../shared/order_detail_screen.dart';
 import '../orders/my_orders_screen.dart';
+import '../friends/friends_screen.dart';
 import 'group_fund_screen.dart';
 
 /// [MEMBER] Chi tiết nhóm: thống kê chi tiêu theo tháng, theo danh mục (biểu đồ),
@@ -58,6 +59,20 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     _service.fund(widget.groupId, page: 1).then((f) {
       if (mounted) setState(() => _fund = f);
     }).catchError((_) {});
+  }
+
+  /// Thêm bạn bè thẳng vào nhóm (không cần gửi mã mời).
+  Future<void> _addFriends(GroupDetail g) async {
+    final ids = await pickFriendsForGroup(context, memberIds: g.members.map((m) => m.userId).toSet());
+    if (ids == null || ids.isEmpty || !mounted) return;
+    try {
+      final msg = await _service.addMembers(widget.groupId, ids);
+      if (!mounted) return;
+      showSnack(context, msg);
+      setState(_load);
+    } catch (e) {
+      if (mounted) showSnack(context, e.toString(), error: true);
+    }
   }
 
   Future<void> _openFund() async {
@@ -168,8 +183,16 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
             actions: [
               if (g != null)
                 PopupMenuButton<String>(
-                  onSelected: (v) => v == 'edit' ? _editGroup(g) : _leaveOrDelete(g),
+                  onSelected: (v) => switch (v) {
+                    'edit' => _editGroup(g),
+                    'friends' => _addFriends(g),
+                    _ => _leaveOrDelete(g),
+                  },
                   itemBuilder: (_) => [
+                    const PopupMenuItem(
+                      value: 'friends',
+                      child: Row(children: [Icon(Icons.group_add_rounded, color: AppColors.primary), SizedBox(width: 8), Text('Thêm bạn vào nhóm')]),
+                    ),
                     if (g.isOwner)
                       const PopupMenuItem(
                         value: 'edit',
@@ -205,7 +228,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                           _summary(g),
                           if (g.monthly.isNotEmpty) ...[const SizedBox(height: 12), _monthlyChart(g)],
                           if (g.byCategory.isNotEmpty) ...[const SizedBox(height: 12), _chart(g)],
-                          SectionTitle('Thành viên (${g.members.length})'),
+                          SectionTitle('Thành viên (${g.members.length})', actionText: '+ Thêm bạn', onAction: () => _addFriends(g)),
                           Card(
                             child: Column(children: [
                               for (var i = 0; i < g.members.length; i++) ...[

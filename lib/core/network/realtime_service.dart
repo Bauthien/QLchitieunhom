@@ -7,7 +7,9 @@ import '../config/api_config.dart';
 
 /// Một tin realtime từ server.
 /// - type "order": đơn hàng [orderId] vừa thay đổi (tạo mới, đổi trạng thái, hủy, trả hàng, hoàn tiền...)
-/// - type "group": nhóm [groupId] vừa thay đổi (nạp quỹ, sửa ngân sách, thành viên vào / ra)
+/// - type "group": nhóm [groupId] vừa thay đổi (nạp quỹ, sửa ngân sách, thành viên vào / ra,
+///   "added": mình vừa được bạn bè thêm vào nhóm [name])
+/// - type "friend": lời mời kết bạn / đồng ý / hủy kết bạn ([fromUserId] -> [toUserId], [name] là tên người làm)
 class RealtimeEvent {
   final String type;
   final String action;
@@ -16,11 +18,28 @@ class RealtimeEvent {
   final int? userId;
   final int? groupId;
   final String? status;
+  final int? fromUserId;
+  final int? toUserId;
+  final String? name;
+  final String? byName;
 
-  const RealtimeEvent({required this.type, required this.action, this.orderId, this.orderCode, this.userId, this.groupId, this.status});
+  const RealtimeEvent({
+    required this.type,
+    required this.action,
+    this.orderId,
+    this.orderCode,
+    this.userId,
+    this.groupId,
+    this.status,
+    this.fromUserId,
+    this.toUserId,
+    this.name,
+    this.byName,
+  });
 
   bool get isOrder => type == 'order';
   bool get isGroup => type == 'group';
+  bool get isFriend => type == 'friend';
 
   /// Tin này có làm thay đổi dữ liệu của nhóm [id] không (đơn của nhóm hoặc chính nhóm).
   bool touchesGroup(int id) => groupId == id;
@@ -58,6 +77,7 @@ class RealtimeService {
 
     conn.on('orderChanged', (args) => _emit('order', args));
     conn.on('groupChanged', (args) => _emit('group', args));
+    conn.on('friendChanged', (args) => _emit('friend', args));
     conn.onreconnecting(({error}) => connected.value = false);
     conn.onreconnected(({connectionId}) => connected.value = true);
     // Hết số lần tự kết nối lại (server tắt lâu): 15 giây thử lại một lần
@@ -120,6 +140,10 @@ class RealtimeService {
       userId: m['userId'] as int?,
       groupId: m['groupId'] as int?,
       status: m['status'] as String?,
+      fromUserId: m['fromUserId'] as int?,
+      toUserId: m['toUserId'] as int?,
+      name: (m['fromName'] ?? m['groupName']) as String?,
+      byName: m['byName'] as String?,
     ));
   }
 }

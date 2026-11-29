@@ -169,6 +169,38 @@ public class GroupsController(AppDbContext db, RealtimeNotifier realtime) : Cont
             paged.Page, paged.PageSize, paged.TotalItems, paged.TotalPages));
     }
 
+    /// <summary>
+    /// Thành viên thêm bạn bè của mình vào nhóm (chỉ thêm được người đã là bạn bè).
+    /// Người được thêm nhận thông báo realtime và thấy nhóm ngay trong danh sách.
+    /// </summary>
+    [HttpPost("{id:int}/members")]
+    public async Task<IActionResult> AddMembers(int id, AddMembersRequest req)
+    {
+        var uid = User.GetUserId();
+        var g = await db.Groups.Include(x => x.Members).FirstOrDefaultAsync(x => x.Id == id);
+        if (g == null) return NotFound(new { message = "Không tìm thấy nhóm" });
+        if (g.Members.All(m => m.UserId != uid)) return StatusCode(403, new { message = "Bạn không ở trong nhóm này" });
+        var ids = (req.UserIds ?? []).Distinct().Where(x => x != uid).ToList();
+        if (ids.Count == 0) return BadRequest(new { message = "Hãy chọn ít nhất một người bạn" });
+
+        var friendIds = await db.Friendships
+            .Where(f => f.Status == FriendStatus.Accepted && (f.RequesterId == uid || f.AddresseeId == uid))
+            .Select(f => f.RequesterId == uid ? f.AddresseeId : f.RequesterId).ToListAsync();
+        var notFriend = ids.Except(friendIds).ToList();
+        if (notFriend.Count > 0) return BadRequest(new { message = "Chỉ thêm được người đã là bạn bè của bạn" });
+
+        var already = g.Members.Select(m => m.UserId).ToHashSet();
+        var toAdd = await db.Users.Where(u => ids.Contains(u.Id) && !already.Contains(u.Id) && !u.IsLocked).ToListAsync();
+        if (toAdd.Count == 0) return BadRequest(new { message = "Những người này đã ở trong nhóm" });
+        foreach (var u in toAdd) g.Members.Add(new GroupMember { UserId = u.Id });
+        await db.SaveChangesAsync();
+
+        var me = await db.Users.FindAsync(uid);
+        await realtime.AddedToGroup(toAdd.Select(u => u.Id), g.Id, g.Name, me!.FullName);
+        await realtime.GroupChanged(g.Id, "members");
+        return Ok(new { message = $"Đã thêm {string.Join(", ", toAdd.Select(u => u.FullName))} vào nhóm", added = toAdd.Count });
+    }
+
     [HttpPost("{id:int}/leave")]
     public async Task<IActionResult> Leave(int id)
     {

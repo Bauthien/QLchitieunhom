@@ -2,11 +2,13 @@ import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/config/api_config.dart';
 import '../core/network/api_client.dart';
 import '../core/network/realtime_service.dart';
 import '../data/local/local_db.dart';
 import '../data/models/models.dart';
 import '../data/services/auth_service.dart';
+import '../core/web/web_nav.dart';
 
 /// Trạng thái đăng nhập. Lưu JWT vào SharedPreferences để mở lại app không phải đăng nhập lại.
 class AuthProvider extends ChangeNotifier {
@@ -15,6 +17,9 @@ class AuthProvider extends ChangeNotifier {
 
   AppUser? _user;
   bool _initialized = false;
+
+  /// Lỗi đăng nhập mang về từ trang Zalo, màn hình đăng nhập hiện ra rồi xóa.
+  String? pendingLoginError;
 
   AppUser? get user => _user;
   bool get initialized => _initialized;
@@ -28,6 +33,12 @@ class AuthProvider extends ChangeNotifier {
   /// Khôi phục phiên đăng nhập khi mở app.
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
+    // Vừa đăng nhập Zalo xong: server chuyển về app kèm "#zalo_token=..." (hoặc "#zalo_error=...")
+    if (kIsWeb) {
+      final params = Uri.splitQueryString(takeUrlFragment());
+      if (params['zalo_token'] != null) await prefs.setString(_tokenKey, params['zalo_token']!);
+      if (params['zalo_error'] != null) pendingLoginError = params['zalo_error'];
+    }
     final token = prefs.getString(_tokenKey);
     if (token != null) {
       ApiClient.instance.token = token;
@@ -55,6 +66,14 @@ class AuthProvider extends ChangeNotifier {
   Future<void> login(String email, String password) async => _setSession(await _service.login(email.trim(), password));
 
   Future<void> loginWithGoogle() async => _setSession(await _service.loginWithGoogle());
+
+  /// Đăng nhập Zalo (bản web): chuyển sang trang Zalo, xong Zalo đưa về lại app (xử lý trong [init]).
+  void startZaloLogin() {
+    final back = '${Uri.base.origin}${Uri.base.path}';
+    redirectTo('${ApiConfig.baseUrl}/api/auth/zalo/start?returnUrl=${Uri.encodeComponent(back)}');
+  }
+
+  Future<({bool enabled, String callbackUrl})> zaloConfig() => _service.zaloConfig();
 
   Future<void> loginWithFacebook() async => _setSession(await _service.loginWithFacebook());
 

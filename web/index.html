@@ -41,6 +41,14 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <script>
+    // Kết quả đăng nhập Zalo do server gửi về dạng "#zalo_token=..." / "#zalo_error=...".
+    // Cất vào sessionStorage TRƯỚC khi Flutter chạy (Flutter sẽ ghi đè phần #), rồi xóa khỏi thanh địa chỉ.
+    if (location.hash.indexOf('#zalo_') === 0) {
+      sessionStorage.setItem('zalo_result', location.hash.substring(1));
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

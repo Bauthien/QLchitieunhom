@@ -645,3 +645,62 @@ class GroupFund {
         transactions: Paged.fromJson(j['transactions'], FundTransaction.fromJson),
       );
 }
+
+// ===================== Bạn bè =====================
+
+/// Thông tin công khai của một người dùng khác (không có số điện thoại, địa chỉ).
+class PublicUser {
+  final int id;
+  final String fullName;
+  final String email;
+  final String? avatarUrl;
+  PublicUser({required this.id, required this.fullName, required this.email, this.avatarUrl});
+
+  /// Chữ cái đầu của tên (hiện trên ảnh đại diện khi chưa có ảnh).
+  String get initials => fullName.trim().isEmpty ? '?' : fullName.trim().split(' ').last[0].toUpperCase();
+
+  factory PublicUser.fromJson(Map<String, dynamic> j) =>
+      PublicUser(id: j['id'], fullName: j['fullName'] ?? '', email: j['email'] ?? '', avatarUrl: j['avatarUrl']);
+}
+
+/// Một dòng bạn bè / lời mời kết bạn.
+class FriendEntry {
+  final int friendshipId;
+  final String status; // Pending / Accepted
+  final DateTime createdAt;
+  final DateTime? since;
+  final PublicUser user;
+  FriendEntry({required this.friendshipId, required this.status, required this.createdAt, this.since, required this.user});
+
+  factory FriendEntry.fromJson(Map<String, dynamic> j) => FriendEntry(
+        friendshipId: j['friendshipId'],
+        status: j['status'],
+        createdAt: _dt(j['createdAt']),
+        since: j['since'] == null ? null : _dt(j['since']),
+        user: PublicUser.fromJson(j['user']),
+      );
+}
+
+class FriendLists {
+  final List<FriendEntry> friends;
+  final List<FriendEntry> incoming; // lời mời mình nhận
+  final List<FriendEntry> outgoing; // lời mời mình đã gửi
+  FriendLists({required this.friends, required this.incoming, required this.outgoing});
+
+  factory FriendLists.fromJson(Map<String, dynamic> j) => FriendLists(
+        friends: (j['friends'] as List).map((e) => FriendEntry.fromJson(e)).toList(),
+        incoming: (j['incoming'] as List).map((e) => FriendEntry.fromJson(e)).toList(),
+        outgoing: (j['outgoing'] as List).map((e) => FriendEntry.fromJson(e)).toList(),
+      );
+}
+
+/// Kết quả tìm người: kèm quan hệ hiện tại none / friend / incoming / outgoing.
+class UserSearchResult {
+  final PublicUser user;
+  final String relation;
+  final int? friendshipId;
+  UserSearchResult({required this.user, required this.relation, this.friendshipId});
+
+  factory UserSearchResult.fromJson(Map<String, dynamic> j) =>
+      UserSearchResult(user: PublicUser.fromJson(j['user']), relation: j['relation'], friendshipId: j['friendshipId']);
+}

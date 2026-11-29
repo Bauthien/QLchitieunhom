@@ -40,6 +40,10 @@ class GroupService {
 
   Future<void> cancelTopUp(int id, int txId) => _api.delete('/groups/$id/fund/topup/$txId');
 
+  /// Thêm bạn bè thẳng vào nhóm. Trả về câu thông báo của server.
+  Future<String> addMembers(int id, List<int> userIds) async =>
+      (await _api.post('/groups/$id/members', {'userIds': userIds}))['message'];
+
   Future<void> leave(int id) => _api.post('/groups/$id/leave');
   Future<void> removeMember(int id, int userId) => _api.delete('/groups/$id/members/$userId');
   Future<void> delete(int id) => _api.delete('/groups/$id');

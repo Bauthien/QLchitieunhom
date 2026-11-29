@@ -52,6 +52,8 @@ public record OrderDto(int Id, string Code, int UserId, string UserName, string 
 public record CreateGroupRequest([Required(ErrorMessage = "Vui lòng nhập tên nhóm")] string Name, string? Description, decimal MonthlyBudget);
 public record UpdateGroupRequest([Required(ErrorMessage = "Vui lòng nhập tên nhóm")] string Name, string? Description, decimal MonthlyBudget);
 public record JoinGroupRequest([Required] string InviteCode);
+/// <summary>Thêm bạn bè thẳng vào nhóm (không cần mã mời).</summary>
+public record AddMembersRequest(List<int> UserIds);
 
 // ===== Quỹ nhóm =====
 public record FundTopUpRequest(decimal Amount);

@@ -9,6 +9,12 @@ import '../models/models.dart';
 class AuthService {
   final _api = ApiClient.instance;
 
+  /// Server đã cấu hình đăng nhập Zalo chưa, và Callback URL cần khai báo trên trang Zalo.
+  Future<({bool enabled, String callbackUrl})> zaloConfig() async {
+    final j = await _api.get('/auth/zalo/config');
+    return (enabled: j['enabled'] == true, callbackUrl: j['callbackUrl'] as String? ?? '');
+  }
+
   Future<({String token, AppUser user})> login(String email, String password) async {
     final res = await _api.post('/auth/login', {'email': email, 'password': password});
     return _auth(res);

@@ -46,6 +46,22 @@ public static class SchemaUpgrade
         "IF COL_LENGTH('Orders','RefundStatus') IS NULL ALTER TABLE [Orders] ADD [RefundStatus] nvarchar(20) NULL",
         "IF COL_LENGTH('Orders','RefundAmount') IS NULL ALTER TABLE [Orders] ADD [RefundAmount] decimal(18,0) NULL",
         "IF COL_LENGTH('Orders','RefundedAt') IS NULL ALTER TABLE [Orders] ADD [RefundedAt] datetime2 NULL",
+        // Đợt 3: bạn bè
+        """
+        IF OBJECT_ID('Friendships') IS NULL
+        BEGIN
+            CREATE TABLE [Friendships] (
+                [Id] int IDENTITY(1,1) NOT NULL CONSTRAINT [PK_Friendships] PRIMARY KEY,
+                [RequesterId] int NOT NULL CONSTRAINT [FK_Friendships_Users_RequesterId] REFERENCES [Users]([Id]),
+                [AddresseeId] int NOT NULL CONSTRAINT [FK_Friendships_Users_AddresseeId] REFERENCES [Users]([Id]),
+                [Status] nvarchar(20) NOT NULL,
+                [CreatedAt] datetime2 NOT NULL,
+                [RespondedAt] datetime2 NULL
+            );
+            CREATE UNIQUE INDEX [IX_Friendships_RequesterId_AddresseeId] ON [Friendships]([RequesterId], [AddresseeId]);
+            CREATE INDEX [IX_Friendships_AddresseeId] ON [Friendships]([AddresseeId]);
+        END
+        """,
     ];
 
     public static async Task RunAsync(AppDbContext db)
