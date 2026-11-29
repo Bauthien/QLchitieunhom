@@ -16,11 +16,19 @@ public class CurrentUserMiddleware(RequestDelegate next)
         {
             var id = ctx.User.GetUserId();
             var info = await db.Users.Where(u => u.Id == id)
-                .Select(u => new { u.Role, u.IsLocked }).FirstOrDefaultAsync();
+                .Select(u => new { u.Role, u.IsLocked, u.TokenVersion }).FirstOrDefaultAsync();
             if (info == null || info.IsLocked)
             {
                 ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
                 await ctx.Response.WriteAsJsonAsync(new { message = info == null ? "Tài khoản không tồn tại" : "Tài khoản đã bị khóa" });
+                return;
+            }
+            // Đã đổi / đặt lại mật khẩu sau khi token này được cấp: buộc đăng nhập lại
+            var tv = ctx.User.FindFirst(QLChiTieuNhom.Api.Services.TokenService.TokenVersionClaim)?.Value ?? "0";
+            if (tv != info.TokenVersion.ToString())
+            {
+                ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                await ctx.Response.WriteAsJsonAsync(new { message = "Mật khẩu đã được đổi, vui lòng đăng nhập lại" });
                 return;
             }
             var identity = (ClaimsIdentity)ctx.User.Identity;

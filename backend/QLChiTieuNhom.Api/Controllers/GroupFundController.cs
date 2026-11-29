@@ -19,7 +19,8 @@ namespace QLChiTieuNhom.Api.Controllers;
 [ApiController]
 [Route("api/groups/{groupId:int}/fund")]
 [Authorize]
-public class GroupFundController(AppDbContext db, PaymentQrService payment, RealtimeNotifier realtime, NotificationService notify) : ControllerBase
+public class GroupFundController(AppDbContext db, PaymentQrService payment, RealtimeNotifier realtime, NotificationService notify,
+    GroupMoney money) : ControllerBase
 {
     private const decimal MinTopUp = 10_000;
     private const decimal MaxTopUp = 50_000_000;
@@ -52,7 +53,7 @@ public class GroupFundController(AppDbContext db, PaymentQrService payment, Real
 
         return Ok(new
         {
-            groupId = g.Id, groupName = g.Name,
+            groupId = g.Id, groupName = g.Name, g.OwnerId,
             balance = g.FundBalance,
             monthlyTarget = g.MonthlyBudget,
             contributedThisMonth = topUps.Sum(t => t.amount),
@@ -91,13 +92,21 @@ public class GroupFundController(AppDbContext db, PaymentQrService payment, Real
         var t = await db.GroupFundTransactions.FirstOrDefaultAsync(x => x.Id == txId && x.GroupId == groupId && x.UserId == User.GetUserId());
         if (t == null) return NotFound(new { message = "Không tìm thấy giao dịch nạp quỹ" });
         if (t.Status != "Pending") return BadRequest(new { message = "Giao dịch đã hoàn tất" });
+        if (!await db.GroupMembers.AnyAsync(m => m.GroupId == groupId && m.UserId == t.UserId))
+            return BadRequest(new { message = "Bạn không còn ở trong nhóm, không nạp quỹ được nữa" });
 
         await using var tx = await db.Database.BeginTransactionAsync();
+        // Đổi trạng thái có điều kiện "đang chờ": bấm nhiều lần / hai yêu cầu cùng lúc thì chỉ một lần được cộng quỹ
+        var now = DateTime.Now;
+        var claimed = await db.GroupFundTransactions.Where(x => x.Id == t.Id && x.Status == "Pending")
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "Completed").SetProperty(x => x.CompletedAt, now));
+        if (claimed == 0) return BadRequest(new { message = "Giao dịch đã hoàn tất" });
         var amount = t.Amount;
         await db.Groups.Where(g => g.Id == groupId)
             .ExecuteUpdateAsync(s => s.SetProperty(g => g.FundBalance, g => g.FundBalance + amount));
         t.Status = "Completed";
-        t.CompletedAt = DateTime.Now;
+        t.CompletedAt = now;
+        db.Entry(t).State = EntityState.Unchanged; // đã lưu bằng câu lệnh trên
         GroupLog.Add(db, groupId, t.UserId, $"đã nạp {OrderMoney.Money(t.Amount)} vào quỹ");
         await db.SaveChangesAsync();
         await tx.CommitAsync();
@@ -108,6 +117,54 @@ public class GroupFundController(AppDbContext db, PaymentQrService payment, Real
         await notify.NotifyAsync(info.others, "fund", $"{info.me} đã nạp {OrderMoney.Money(t.Amount)} vào quỹ {info.Name}", null, $"group:{groupId}");
         var balance = await db.Groups.Where(g => g.Id == groupId).Select(g => g.FundBalance).FirstAsync();
         return Ok(new { transaction = ToDto(t), balance });
+    }
+
+    /// <summary>
+    /// Trưởng nhóm trả lại toàn bộ tiền quỹ còn lại cho người đã nạp, theo phần tiền của từng người còn trong quỹ
+    /// (đã nạp − đã dùng trả đơn). Dùng khi giải tán nhóm hoặc không dùng quỹ nữa. Phần không rõ người nạp (dữ liệu cũ) trả về trưởng nhóm.
+    /// </summary>
+    [HttpPost("return")]
+    public async Task<IActionResult> ReturnAll(int groupId)
+    {
+        var uid = User.GetUserId();
+        var g = await db.Groups.FindAsync(groupId);
+        if (g == null) return NotFound(new { message = "Không tìm thấy nhóm" });
+        if (g.OwnerId != uid) return StatusCode(403, new { message = "Chỉ trưởng nhóm được trả lại quỹ" });
+        if (g.FundBalance <= 0) return BadRequest(new { message = "Quỹ đang trống" });
+
+        var (_, left) = await money.FundLedgerAsync(groupId);
+        var parts = left.Where(x => x.Value >= 1).ToDictionary(x => x.Key, x => Math.Floor(x.Value));
+        var balance = g.FundBalance;
+        var attributed = parts.Values.Sum();
+        if (attributed > balance) // không xảy ra nếu dữ liệu khớp; phòng hờ thì chia theo tỷ lệ cho đúng số dư
+        {
+            var scaled = parts.ToDictionary(x => x.Key, x => Math.Floor(x.Value * balance / attributed));
+            parts = scaled;
+            attributed = parts.Values.Sum();
+        }
+        var rest = balance - attributed; // phần lẻ / tiền không rõ người nạp
+        if (rest > 0) parts[g.OwnerId] = parts.GetValueOrDefault(g.OwnerId) + rest;
+
+        await using var tx = await db.Database.BeginTransactionAsync();
+        // Về 0 chỉ khi số dư chưa đổi (có người vừa đặt đơn bằng quỹ thì làm lại)
+        if (await db.Groups.Where(x => x.Id == groupId && x.FundBalance == balance)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.FundBalance, 0m)) == 0)
+            return BadRequest(new { message = "Số dư quỹ vừa thay đổi, vui lòng thử lại" });
+        foreach (var (userId, amount) in parts)
+            db.GroupFundTransactions.Add(new GroupFundTransaction
+            {
+                Code = await OrderMoney.NewFundCodeAsync(db, "TL"),
+                GroupId = groupId, UserId = userId, Type = FundTxType.Withdraw, Amount = amount, Status = "Completed",
+                Note = "Trả lại tiền quỹ còn lại", CompletedAt = DateTime.Now,
+            });
+        GroupLog.Add(db, groupId, uid, $"đã trả lại {OrderMoney.Money(balance)} tiền quỹ cho {parts.Count} người");
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        foreach (var (userId, amount) in parts)
+            await notify.NotifyAsync(userId, "fund", $"Nhóm {g.Name} trả lại bạn {OrderMoney.Money(amount)} tiền quỹ",
+                "Phần tiền bạn nạp mà chưa dùng hết", $"group:{groupId}");
+        await realtime.GroupChanged(groupId, "fund");
+        return Ok(new { message = $"Đã trả lại {OrderMoney.Money(balance)} cho {parts.Count} người", returned = parts.Select(x => new { userId = x.Key, amount = x.Value }) });
     }
 
     /// <summary>Hủy yêu cầu nạp quỹ chưa chuyển khoản.</summary>

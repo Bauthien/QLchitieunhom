@@ -57,6 +57,7 @@ public static class FundTxType
     public const string TopUp = "TopUp";       // thành viên nạp quỹ
     public const string Payment = "Payment";   // trả đơn hàng bằng quỹ
     public const string Refund = "Refund";     // đơn bị hủy / trả hàng: tiền quay lại quỹ
+    public const string Withdraw = "Withdraw"; // trả lại tiền quỹ còn lại cho người đã nạp
 }
 
 /// <summary>Bảng GroupFundTransactions: lịch sử thu chi của quỹ nhóm.</summary>

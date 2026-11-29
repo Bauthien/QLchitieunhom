@@ -68,7 +68,9 @@ public class FriendsController(AppDbContext db, RealtimeNotifier realtime, Notif
             var relation = f == null ? "none"
                 : f.Status == FriendStatus.Accepted ? "friend"
                 : f.RequesterId == uid ? "outgoing" : "incoming";
-            return new { user = Public(u), relation, friendshipId = f?.Id };
+            // Chỉ hiện email đầy đủ khi đã là bạn bè hoặc mình tìm đúng email / số điện thoại của họ (không cho dò tên để gom email)
+            var showEmail = relation == "friend" || u.Email == s.ToLower() || u.Phone == s;
+            return new { user = new { u.Id, u.FullName, Email = showEmail ? u.Email : MaskEmail(u.Email), u.AvatarUrl }, relation, friendshipId = f?.Id };
         }));
     }
 
@@ -150,4 +152,11 @@ public class FriendsController(AppDbContext db, RealtimeNotifier realtime, Notif
 
     /// <summary>Chỉ trả thông tin công khai: không trả địa chỉ, số điện thoại của người khác.</summary>
     private static object Public(User u) => new { u.Id, u.FullName, u.Email, u.AvatarUrl };
+
+    /// <summary>lan@qlchitieu.com -> l***@qlchitieu.com</summary>
+    private static string MaskEmail(string email)
+    {
+        var at = email.IndexOf('@');
+        return at <= 1 ? "***" + email[Math.Max(at, 0)..] : $"{email[0]}***{email[at..]}";
+    }
 }

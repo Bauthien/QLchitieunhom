@@ -85,8 +85,10 @@ public class GroupExpensesController(AppDbContext db, GroupMoney money, Notifica
     {
         var uid = User.GetUserId();
         if (!await IsMember(groupId)) return StatusCode(403, new { message = "Bạn không ở trong nhóm này" });
+        var ended = await EndedMessage(groupId);
+        if (ended != null) return BadRequest(new { message = ended });
         var e = new GroupExpense { GroupId = groupId, CreatedById = uid };
-        var error = await Apply(e, req);
+        var error = await Apply(e, req, new HashSet<int>());
         if (error != null) return BadRequest(new { message = error });
         db.GroupExpenses.Add(e);
         var me = await db.Users.FindAsync(uid);
@@ -102,13 +104,24 @@ public class GroupExpensesController(AppDbContext db, GroupMoney money, Notifica
         var e = await db.GroupExpenses.Include(x => x.Shares).FirstOrDefaultAsync(x => x.Id == id && x.GroupId == groupId);
         if (e == null) return NotFound(new { message = "Không tìm thấy khoản thu chi" });
         if (!await CanEdit(e)) return StatusCode(403, new { message = "Chỉ người tạo, người trả, trưởng nhóm hoặc phó nhóm được sửa" });
+        // Người đã có trong khoản này (kể cả đã rời nhóm) vẫn giữ được khi sửa khoản cũ
+        var before = e.Shares.ToDictionary(x => x.UserId, x => x.Amount);
+        var allowed = before.Keys.Append(e.PaidById).ToHashSet();
         db.GroupExpenseShares.RemoveRange(e.Shares);
         e.Shares.Clear();
-        var error = await Apply(e, req);
+        var error = await Apply(e, req, allowed);
         if (error != null) return BadRequest(new { message = error });
         GroupLog.Add(db, groupId, User.GetUserId(), $"đã sửa khoản \"{e.Title}\" thành {OrderMoney.Money(e.Amount)}");
         await db.SaveChangesAsync();
         await AfterChange(groupId, e, null);
+        // Báo cho người bị đổi phần phải chịu (thêm, bớt, đổi số tiền)
+        var me = (await db.Users.FindAsync(User.GetUserId()))!.FullName;
+        var after = e.Shares.ToDictionary(x => x.UserId, x => x.Amount);
+        var current = await db.GroupMembers.Where(m => m.GroupId == groupId).Select(m => m.UserId).ToListAsync();
+        foreach (var u in before.Keys.Union(after.Keys).Where(u => u != User.GetUserId() && before.GetValueOrDefault(u) != after.GetValueOrDefault(u)))
+            await notify.NotifyAsync(u, "expense", $"{me} đã sửa khoản \"{e.Title}\"",
+                $"Phần của bạn: {OrderMoney.Money(before.GetValueOrDefault(u))} → {OrderMoney.Money(after.GetValueOrDefault(u))}",
+                current.Contains(u) ? $"expenses:{groupId}" : $"debts:{groupId}"); // người đã rời chỉ xem được trang Công nợ
         return Ok(ToDto(await Load(e.Id)));
     }
 
@@ -146,23 +159,32 @@ public class GroupExpensesController(AppDbContext db, GroupMoney money, Notifica
         var e = await db.GroupExpenses.FirstOrDefaultAsync(x => x.Id == id && x.GroupId == groupId);
         if (e == null) return NotFound(new { message = "Không tìm thấy khoản thu chi" });
         if (!await CanEdit(e)) return StatusCode(403, new { message = "Chỉ người tạo, người trả, trưởng nhóm hoặc phó nhóm được xóa" });
+        var affected = await db.GroupExpenseShares.Where(x => x.ExpenseId == e.Id && x.UserId != User.GetUserId()).Select(x => x.UserId).ToListAsync();
+        var currentIds = await db.GroupMembers.Where(m => m.GroupId == groupId).Select(m => m.UserId).ToListAsync();
         files.Delete(e.ReceiptUrl);
         db.GroupExpenses.Remove(e);
         GroupLog.Add(db, groupId, User.GetUserId(), $"đã xóa khoản \"{e.Title}\" {OrderMoney.Money(e.Amount)}");
         await db.SaveChangesAsync();
         await realtime.GroupChanged(groupId, "expense");
+        var me = (await db.Users.FindAsync(User.GetUserId()))!.FullName;
+        foreach (var u in affected)
+            await notify.NotifyAsync(u, "expense", $"{me} đã xóa khoản \"{e.Title}\" {OrderMoney.Money(e.Amount)}", "Công nợ đã được tính lại",
+                currentIds.Contains(u) ? $"expenses:{groupId}" : $"debts:{groupId}");
         return Ok(new { message = "Đã xóa" });
     }
 
     /// <summary>Kiểm tra dữ liệu, tính số tiền từng người chịu theo cách chia. Trả về câu lỗi (null nếu hợp lệ).</summary>
-    private async Task<string?> Apply(GroupExpense e, ExpenseRequest req)
+    /// <param name="allowedFormer">Người không còn trong nhóm nhưng đã có trong khoản này từ trước (khi sửa khoản cũ).</param>
+    private async Task<string?> Apply(GroupExpense e, ExpenseRequest req, ISet<int> allowedFormer)
     {
         if (req.Type != ExpenseType.Expense && req.Type != ExpenseType.Income) return "Loại khoản không hợp lệ";
         if (string.IsNullOrWhiteSpace(req.Title)) return "Vui lòng nhập nội dung";
         if (req.Amount < 1000 || req.Amount > 1_000_000_000) return "Số tiền từ 1.000 ₫ đến 1 tỷ ₫";
         if (req.Amount % 1 != 0) return "Số tiền phải là số nguyên";
         if (!SplitMode.All.Contains(req.SplitMode)) return "Cách chia không hợp lệ";
-        var memberIds = await db.GroupMembers.Where(m => m.GroupId == e.GroupId).Select(m => m.UserId).ToListAsync();
+        var memberIds = (await db.GroupMembers.Where(m => m.GroupId == e.GroupId).Select(m => m.UserId).ToListAsync()).Concat(allowedFormer).ToHashSet();
+        var date = (req.Date ?? DateTime.Today).Date;
+        if (date > DateTime.Today) return "Ngày không được ở tương lai";
         if (!memberIds.Contains(req.PaidById)) return "Người trả phải là thành viên nhóm";
         var shares = (req.Shares ?? []).GroupBy(s => s.UserId).Select(g => g.First()).ToList();
         if (shares.Count == 0) return "Chọn ít nhất một người cùng chịu";
@@ -197,7 +219,7 @@ public class GroupExpensesController(AppDbContext db, GroupMoney money, Notifica
         e.Amount = amount;
         e.Category = string.IsNullOrWhiteSpace(req.Category) ? "Khác" : req.Category.Trim();
         e.PaidById = req.PaidById;
-        e.Date = (req.Date ?? DateTime.Today).Date;
+        e.Date = date;
         e.SplitMode = req.SplitMode;
         e.Note = string.IsNullOrWhiteSpace(req.Note) ? null : req.Note.Trim();
         for (var i = 0; i < shares.Count; i++)
@@ -227,7 +249,7 @@ public class GroupExpensesController(AppDbContext db, GroupMoney money, Notifica
         }
         if (e.Type == ExpenseType.Expense)
         {
-            await money.CheckBudgetsAsync(groupId);
+            await money.CheckBudgetsAsync(groupId, e.Date);
             foreach (var uid in e.Shares.Select(s => s.UserId).Distinct()) await money.CheckPersonalBudgetAsync(uid);
         }
     }
@@ -238,11 +260,22 @@ public class GroupExpensesController(AppDbContext db, GroupMoney money, Notifica
         return db.GroupMembers.AnyAsync(m => m.GroupId == groupId && m.UserId == uid);
     }
 
+    /// <summary>Phải đang ở trong nhóm; người tạo, người trả, trưởng / phó nhóm được sửa, xóa.</summary>
     private async Task<bool> CanEdit(GroupExpense e)
     {
         var uid = User.GetUserId();
-        if (e.CreatedById == uid || e.PaidById == uid) return true;
-        return await db.GroupMembers.AnyAsync(m => m.GroupId == e.GroupId && m.UserId == uid && (m.IsCoAdmin || m.Group!.OwnerId == uid));
+        var m = await db.GroupMembers.Include(x => x.Group).FirstOrDefaultAsync(x => x.GroupId == e.GroupId && x.UserId == uid);
+        if (m == null) return false;
+        return e.CreatedById == uid || e.PaidById == uid || m.IsCoAdmin || m.Group!.OwnerId == uid;
+    }
+
+    /// <summary>Nhóm có ngày kết thúc và đã qua: không ghi thêm khoản mới (trưởng / phó nhóm sửa thời gian để dùng tiếp).</summary>
+    private async Task<string?> EndedMessage(int groupId)
+    {
+        var end = await db.Groups.Where(g => g.Id == groupId).Select(g => g.EndDate).FirstOrDefaultAsync();
+        return end.HasValue && DateTime.Today > end.Value.Date
+            ? $"Nhóm đã kết thúc ngày {end.Value:dd/MM/yyyy}. Trưởng hoặc phó nhóm sửa thời gian hoạt động để ghi tiếp"
+            : null;
     }
 
     private Task<GroupExpense> Load(int id) => db.GroupExpenses.Include(e => e.PaidBy).Include(e => e.Shares).ThenInclude(s => s.User)

@@ -102,10 +102,17 @@ public class GroupMoney(AppDbContext db, NotificationService notify)
     /// VD: Tân nạp 300.000, Lan nạp 100.000, đơn 200.000 → lấy của Tân 150.000, của Lan 50.000.
     /// Đơn bị hủy / trả hàng thì tiền đã quay lại quỹ nên bỏ qua. Phần quỹ chưa dùng vẫn là của người nạp, không tính vào công nợ.
     /// </summary>
-    public async Task<List<FundUse>> FundUsesAsync(int groupId)
+    public async Task<List<FundUse>> FundUsesAsync(int groupId) => (await FundLedgerAsync(groupId)).uses;
+
+    /// <summary>
+    /// Như <see cref="FundUsesAsync"/>, kèm phần tiền của từng người còn nằm trong quỹ (đã nạp − đã dùng − đã được trả lại).
+    /// </summary>
+    public async Task<(List<FundUse> uses, Dictionary<int, decimal> left)> FundLedgerAsync(int groupId)
     {
-        var topups = await db.GroupFundTransactions.Where(x => x.GroupId == groupId && x.Type == FundTxType.TopUp && x.Status == "Completed")
-            .Select(x => new { x.UserId, At = x.CompletedAt ?? x.CreatedAt, x.Amount }).ToListAsync();
+        var txs = await db.GroupFundTransactions.Where(x => x.GroupId == groupId && x.Status == "Completed"
+                                                            && (x.Type == FundTxType.TopUp || x.Type == FundTxType.Withdraw))
+            .Select(x => new { x.UserId, At = x.CompletedAt ?? x.CreatedAt, x.Type, x.Amount }).ToListAsync();
+        var topups = txs.Select(x => new { x.UserId, x.At, Amount = x.Type == FundTxType.Withdraw ? -x.Amount : x.Amount }).ToList();
         var orders = await db.Orders.Where(o => o.GroupId == groupId && o.PaymentMethod == PaymentMethods.Fund
                                                 && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Returned)
             .Select(o => new { o.Id, o.CreatedAt, o.TotalAmount }).ToListAsync();
@@ -131,7 +138,7 @@ public class GroupMoney(AppDbContext db, NotificationService notify)
             }
             uses.Add(new FundUse(e.order, e.at, use, by));
         }
-        return uses;
+        return (uses, left);
     }
 
     /// <summary>
@@ -210,12 +217,13 @@ public class GroupMoney(AppDbContext db, NotificationService notify)
     /// Kiểm tra ngân sách sau khi có khoản chi mới: tháng, tuần, từng danh mục.
     /// Mỗi mốc 80% / 100% chỉ báo một lần mỗi kỳ cho cả nhóm.
     /// </summary>
-    public async Task CheckBudgetsAsync(int groupId)
+    /// <param name="at">Ngày của khoản vừa thêm / sửa (ghi lùi về tháng trước thì kiểm tra ngân sách tháng đó). Bỏ trống = hôm nay.</param>
+    public async Task CheckBudgetsAsync(int groupId, DateTime? at = null)
     {
         var g = await db.Groups.FindAsync(groupId);
         if (g == null) return;
         var memberIds = await db.GroupMembers.Where(m => m.GroupId == groupId).Select(m => m.UserId).ToListAsync();
-        var today = DateTime.Today;
+        var today = (at ?? DateTime.Today).Date;
         var monthStart = new DateTime(today.Year, today.Month, 1);
         var weekStart = today.AddDays(-(((int)today.DayOfWeek + 6) % 7)); // thứ Hai
         var byCat = await SpendingByCategoryAsync(groupId, monthStart, monthStart.AddMonths(1));
@@ -225,9 +233,10 @@ public class GroupMoney(AppDbContext db, NotificationService notify)
 
         var checks = new List<(string key, string label, decimal spent, decimal limit)>();
         if (g.MonthlyBudget > 0) checks.Add(($"month-{today:yyyy-MM}", $"ngân sách tháng {today:MM/yyyy}", monthTotal, g.MonthlyBudget));
-        if (g.WeeklyBudget > 0) checks.Add(($"week-{today:yyyy}-{week}", $"ngân sách tuần này", weekTotal, g.WeeklyBudget));
+        var thisWeek = weekStart == DateTime.Today.AddDays(-(((int)DateTime.Today.DayOfWeek + 6) % 7));
+        if (g.WeeklyBudget > 0) checks.Add(($"week-{today:yyyy}-{week}", thisWeek ? "ngân sách tuần này" : $"ngân sách tuần {weekStart:dd/MM}", weekTotal, g.WeeklyBudget));
         foreach (var cb in await db.GroupCategoryBudgets.Where(c => c.GroupId == groupId && c.MonthlyLimit > 0).ToListAsync())
-            checks.Add(($"cat-{cb.Category}-{today:yyyy-MM}", $"ngân sách \"{cb.Category}\" tháng này", byCat.GetValueOrDefault(cb.Category), cb.MonthlyLimit));
+            checks.Add(($"cat-{cb.Category}-{today:yyyy-MM}", $"ngân sách \"{cb.Category}\" tháng {today:MM/yyyy}", byCat.GetValueOrDefault(cb.Category), cb.MonthlyLimit));
 
         foreach (var (key, label, spent, limit) in checks)
         {
@@ -262,7 +271,7 @@ public class GroupMoney(AppDbContext db, NotificationService notify)
     /// </summary>
     public async Task<PersonalSpending> PersonalSpendingAsync(int uid, DateTime from, DateTime to)
     {
-        var personal = await db.Orders.Where(o => o.UserId == uid && o.GroupId == null && o.Status != OrderStatus.Cancelled
+        var personal = await db.Orders.Where(o => o.UserId == uid && o.GroupId == null && o.FormerGroupName == null && o.Status != OrderStatus.Cancelled
                                                   && o.Status != OrderStatus.Returned && o.CreatedAt >= from && o.CreatedAt < to)
             .SumAsync(o => (decimal?)o.TotalAmount) ?? 0;
         var groups = await db.GroupMemberPeriods.Where(p => p.UserId == uid).Select(p => new { p.GroupId, p.Group!.Name }).Distinct().ToListAsync();
@@ -343,9 +352,10 @@ public class GroupMoney(AppDbContext db, NotificationService notify)
             .Select(o => new { at = o.CreatedAt, amount = o.TotalAmount }).ToListAsync();
         var exp = await db.GroupExpenses.Where(e => e.GroupId == groupId && e.Date >= from && e.Date < to)
             .Select(e => new { at = e.Date, amount = e.Amount, income = e.Type == ExpenseType.Income }).ToListAsync();
-        var topups = await db.GroupFundTransactions.Where(t => t.GroupId == groupId && t.Type == FundTxType.TopUp && t.Status == "Completed"
+        // Tiền nạp quỹ tính là thu; tiền quỹ trả lại cho thành viên thì trừ đi
+        var topups = await db.GroupFundTransactions.Where(t => t.GroupId == groupId && (t.Type == FundTxType.TopUp || t.Type == FundTxType.Withdraw) && t.Status == "Completed"
                                                                && t.CompletedAt >= from && t.CompletedAt < to)
-            .Select(t => new { at = t.CompletedAt!.Value, amount = t.Amount }).ToListAsync();
+            .Select(t => new { at = t.CompletedAt!.Value, amount = t.Type == FundTxType.Withdraw ? -t.Amount : t.Amount }).ToListAsync();
         return buckets.Select(b => new StatPoint(b.label, b.from,
             exp.Where(e => e.income && e.at >= b.from && e.at < b.to).Sum(e => e.amount) + topups.Where(t => t.at >= b.from && t.at < b.to).Sum(t => t.amount),
             orders.Where(o => o.at >= b.from && o.at < b.to).Sum(o => o.amount) + exp.Where(e => !e.income && e.at >= b.from && e.at < b.to).Sum(e => e.amount)))

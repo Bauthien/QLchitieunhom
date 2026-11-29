@@ -48,9 +48,7 @@ public class GroupsController(AppDbContext db, RealtimeNotifier realtime, Notifi
         var error = Validate(req.MonthlyBudget, req.WeeklyBudget, req.StartDate, req.EndDate);
         if (error != null) return BadRequest(new { message = error });
         var uid = User.GetUserId();
-        string code;
-        do { code = Convert.ToHexString(Guid.NewGuid().ToByteArray())[..6]; }
-        while (await db.Groups.AnyAsync(g => g.InviteCode == code));
+        var code = await NewInviteCodeAsync();
 
         var g = new Group
         {
@@ -285,13 +283,9 @@ public class GroupsController(AppDbContext db, RealtimeNotifier realtime, Notifi
             "year" => series[^1].From.AddYears(1), _ => from.AddYears(1),
         };
         var byCat = await money.SpendingByCategoryAsync(id, from, to);
-        // Ai đã trả hộ bao nhiêu trong khoảng (đơn không trả bằng quỹ + khoản chi tự ghi)
-        var orderPaid = await db.Orders.Where(o => o.GroupId == id && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Returned
-                                                   && o.PaymentMethod != PaymentMethods.Fund && o.CreatedAt >= from && o.CreatedAt < to)
-            .GroupBy(o => o.UserId).Select(x => new { userId = x.Key, amount = x.Sum(o => o.TotalAmount) }).ToListAsync();
-        var expPaid = await db.GroupExpenses.Where(e => e.GroupId == id && e.Type == ExpenseType.Expense && e.Date >= from && e.Date < to)
-            .GroupBy(e => e.PaidById).Select(x => new { userId = x.Key, amount = x.Sum(e => e.Amount) }).ToListAsync();
-        var ids = orderPaid.Select(x => x.userId).Concat(expPaid.Select(x => x.userId)).Distinct().ToList();
+        // Ai đã trả hộ bao nhiêu trong khoảng: đơn, khoản chi, tiền góp quỹ đã dùng (cùng cách tính với trang Công nợ)
+        var ledger = await money.LedgerAsync(id, from, to);
+        var ids = ledger.Paid.Where(x => x.Value > 0).Select(x => x.Key).ToList();
         var names = await db.Users.Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName);
         return Ok(new
         {
@@ -303,7 +297,7 @@ public class GroupsController(AppDbContext db, RealtimeNotifier realtime, Notifi
             byMember = ids.Select(u => new
             {
                 userId = u, name = names[u],
-                paid = (orderPaid.FirstOrDefault(x => x.userId == u)?.amount ?? 0) + (expPaid.FirstOrDefault(x => x.userId == u)?.amount ?? 0),
+                paid = ledger.Paid.GetValueOrDefault(u),
             }).OrderByDescending(x => x.paid),
         });
     }
@@ -368,7 +362,7 @@ public class GroupsController(AppDbContext db, RealtimeNotifier realtime, Notifi
         var uid = User.GetUserId();
         var g = await db.Groups.FindAsync(id);
         if (g == null) return NotFound(new { message = "Không tìm thấy nhóm" });
-        if (g.OwnerId == uid) return BadRequest(new { message = "Trưởng nhóm không thể rời nhóm, hãy xóa nhóm nếu muốn" });
+        if (g.OwnerId == uid) return BadRequest(new { message = "Trưởng nhóm không thể rời nhóm. Hãy chuyển quyền trưởng nhóm cho người khác trước" });
         var m = await db.GroupMembers.FindAsync(id, uid);
         if (m == null) return NotFound(new { message = "Bạn không ở trong nhóm" });
         db.GroupMembers.Remove(m);
@@ -395,9 +389,10 @@ public class GroupsController(AppDbContext db, RealtimeNotifier realtime, Notifi
         if (!isOwner && m.IsCoAdmin) return StatusCode(403, new { message = "Phó nhóm không xóa được phó nhóm khác" });
         db.GroupMembers.Remove(m);
         await GroupMembership.LeaveAsync(db, id, userId); // công nợ cũ vẫn giữ theo đúng người
-        GroupLog.Add(db, id, uid, $"đã xóa {m.User!.FullName} khỏi nhóm");
+        g.InviteCode = await NewInviteCodeAsync(); // đổi mã mời để người bị xóa không tự vào lại bằng mã cũ
+        GroupLog.Add(db, id, uid, $"đã xóa {m.User!.FullName} khỏi nhóm (mã mời đã được đổi)");
         await db.SaveChangesAsync();
-        await notify.NotifyAsync(userId, "group", $"Bạn đã bị xóa khỏi nhóm {g.Name}");
+        await notify.NotifyAsync(userId, "group", $"Bạn đã bị xóa khỏi nhóm {g.Name}", "Công nợ cũ (nếu có) vẫn xem và tất toán được trong mục Nhóm", $"debts:{id}");
         await realtime.GroupChanged(id, "members");
         return Ok(new { message = "Đã xóa thành viên khỏi nhóm" });
     }
@@ -408,11 +403,85 @@ public class GroupsController(AppDbContext db, RealtimeNotifier realtime, Notifi
         var g = await db.Groups.FindAsync(id);
         if (g == null) return NotFound(new { message = "Không tìm thấy nhóm" });
         if (g.OwnerId != User.GetUserId()) return StatusCode(403, new { message = "Chỉ trưởng nhóm được xóa nhóm" });
-        if (g.FundBalance > 0) return BadRequest(new { message = $"Quỹ nhóm còn {OrderMoney.Money(g.FundBalance)}, hãy dùng hết hoặc chia lại cho thành viên trước khi xóa nhóm" });
+        if (g.FundBalance > 0) return BadRequest(new { message = $"Quỹ nhóm còn {OrderMoney.Money(g.FundBalance)}. Vào trang Quỹ, bấm \"Trả lại quỹ cho thành viên\" trước khi xóa nhóm" });
+        // Còn công nợ / khoản trả nợ chờ xác nhận mà xóa nhóm thì mất hết sổ nợ
+        var (balances, _) = await money.DebtsAsync(id);
+        var owing = balances.Where(b => Math.Abs(b.Net) >= 1).ToList();
+        if (owing.Count > 0)
+            return BadRequest(new { message = $"Nhóm còn công nợ chưa thanh toán ({string.Join(", ", owing.Select(b => $"{b.Name} {(b.Net > 0 ? "được nhận" : "nợ")} {OrderMoney.Money(Math.Abs(b.Net))}"))}). Hãy thanh toán xong trước khi xóa nhóm" });
+        if (await db.Settlements.AnyAsync(s => s.GroupId == id && s.Status == "Pending"))
+            return BadRequest(new { message = "Còn khoản trả nợ đang chờ xác nhận, hãy xác nhận hoặc từ chối trước khi xóa nhóm" });
         files.Delete(g.AvatarUrl);
+        // Đơn của nhóm vẫn giữ (chứng từ) nhưng ghi lại tên nhóm, để không bị tính thành chi tiêu cá nhân của người đặt
+        var groupName = g.Name;
+        await db.Orders.Where(o => o.GroupId == id).ExecuteUpdateAsync(s => s.SetProperty(o => o.FormerGroupName, groupName));
         db.Groups.Remove(g);
         await db.SaveChangesAsync();
         return Ok(new { message = "Đã xóa nhóm" });
+    }
+
+    private async Task<string> NewInviteCodeAsync()
+    {
+        string code;
+        do { code = Convert.ToHexString(Guid.NewGuid().ToByteArray())[..6]; }
+        while (await db.Groups.AnyAsync(g => g.InviteCode == code));
+        return code;
+    }
+
+    /// <summary>Đổi mã mời (trưởng / phó nhóm): mã cũ hết dùng được, người đã bị xóa không tự vào lại bằng mã cũ.</summary>
+    [HttpPost("{id:int}/invite-code")]
+    public async Task<IActionResult> RenewInviteCode(int id)
+    {
+        var g = await db.Groups.FindAsync(id);
+        if (g == null) return NotFound(new { message = "Không tìm thấy nhóm" });
+        if (!await CanManage(id)) return StatusCode(403, new { message = "Chỉ trưởng nhóm hoặc phó nhóm được đổi mã mời" });
+        g.InviteCode = await NewInviteCodeAsync();
+        GroupLog.Add(db, id, User.GetUserId(), "đã đổi mã mời");
+        await db.SaveChangesAsync();
+        await realtime.GroupChanged(id, "updated");
+        return Ok(new { g.InviteCode });
+    }
+
+    /// <summary>Trưởng nhóm chuyển quyền trưởng nhóm cho thành viên khác; trưởng nhóm cũ thành phó nhóm (sau đó rời nhóm được).</summary>
+    [HttpPut("{id:int}/owner/{userId:int}")]
+    public async Task<IActionResult> TransferOwner(int id, int userId)
+    {
+        var uid = User.GetUserId();
+        var g = await db.Groups.FindAsync(id);
+        if (g == null) return NotFound(new { message = "Không tìm thấy nhóm" });
+        if (g.OwnerId != uid) return StatusCode(403, new { message = "Chỉ trưởng nhóm được chuyển quyền" });
+        if (userId == uid) return BadRequest(new { message = "Bạn đang là trưởng nhóm" });
+        var target = await db.GroupMembers.Include(m => m.User).FirstOrDefaultAsync(m => m.GroupId == id && m.UserId == userId);
+        if (target == null) return BadRequest(new { message = "Người này không ở trong nhóm" });
+        var me = await db.GroupMembers.FindAsync(id, uid);
+        g.OwnerId = userId;
+        target.IsCoAdmin = false;
+        if (me != null) me.IsCoAdmin = true;
+        GroupLog.Add(db, id, uid, $"đã chuyển quyền trưởng nhóm cho {target.User!.FullName}");
+        await db.SaveChangesAsync();
+        await notify.NotifyAsync(userId, "group", $"Bạn là trưởng nhóm {g.Name}", null, $"group:{id}");
+        await realtime.GroupChanged(id, "members");
+        return Ok(new { message = $"{target.User.FullName} là trưởng nhóm mới. Bạn là phó nhóm" });
+    }
+
+    /// <summary>Nhóm mình đã rời / bị xóa nhưng còn công nợ hoặc khoản trả nợ đang chờ: để vào trả / nhận nốt.</summary>
+    [HttpGet("former")]
+    public async Task<IActionResult> Former()
+    {
+        var uid = User.GetUserId();
+        var ids = await db.GroupMemberPeriods.Where(p => p.UserId == uid && !db.GroupMembers.Any(m => m.GroupId == p.GroupId && m.UserId == uid))
+            .Select(p => p.GroupId).Distinct().ToListAsync();
+        var list = new List<object>();
+        foreach (var gid in ids)
+        {
+            var (balances, _) = await money.DebtsAsync(gid);
+            var net = balances.FirstOrDefault(b => b.UserId == uid)?.Net ?? 0;
+            var pending = await db.Settlements.CountAsync(s => s.GroupId == gid && s.Status == "Pending" && (s.FromUserId == uid || s.ToUserId == uid));
+            if (Math.Abs(net) < 1 && pending == 0) continue;
+            var name = await db.Groups.Where(g => g.Id == gid).Select(g => g.Name).FirstAsync();
+            list.Add(new { id = gid, name, net, pending });
+        }
+        return Ok(list);
     }
 
     private async Task<bool> CanManage(int groupId)

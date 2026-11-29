@@ -13,6 +13,14 @@ public static class OrderMoney
     ///  - Trả bằng VietQR / VNPay / COD đã thu: chờ admin chuyển trả rồi bấm xác nhận (RefundStatus = Pending).
     /// Gọi trong transaction, trước SaveChanges.
     /// </summary>
+    /// <summary>
+    /// Đổi trạng thái đơn chỉ khi đơn còn ở trạng thái cũ (một câu lệnh UPDATE có điều kiện).
+    /// Hai yêu cầu cùng lúc (bấm 2 lần, 2 admin) thì chỉ một yêu cầu thành công, tránh hoàn tiền / hoàn kho hai lần.
+    /// </summary>
+    public static async Task<bool> ClaimStatusAsync(AppDbContext db, int orderId, string from, string to) =>
+        await db.Orders.Where(o => o.Id == orderId && o.Status == from)
+            .ExecuteUpdateAsync(s => s.SetProperty(o => o.Status, to)) == 1;
+
     public static async Task RefundIfPaidAsync(AppDbContext db, Order o)
     {
         if (!o.IsPaid || o.RefundStatus != null) return;

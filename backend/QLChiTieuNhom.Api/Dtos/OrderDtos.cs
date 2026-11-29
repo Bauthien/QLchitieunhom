@@ -38,7 +38,7 @@ public record OrderDto(int Id, string Code, int UserId, string UserName, string 
     public const int ReturnDays = 7;
 
     public static OrderDto From(Order o, bool withItems = true) => new(o.Id, o.Code, o.UserId, o.User?.FullName ?? "", o.User?.Email ?? "",
-        o.GroupId, o.Group?.Name, o.ReceiverName, o.Phone, o.Address, o.Note, o.TotalAmount, o.PaymentMethod,
+        o.GroupId, o.Group?.Name ?? (o.FormerGroupName != null ? $"{o.FormerGroupName} (nhóm đã xóa)" : null), o.ReceiverName, o.Phone, o.Address, o.Note, o.TotalAmount, o.PaymentMethod,
         o.IsPaid, o.PaidAt, o.Status, o.CreatedAt, o.Items.Sum(i => i.Quantity),
         withItems ? o.Items.Select(i => new OrderItemDto(i.Id, i.ProductId, i.ProductName, i.ProductImage, i.UnitPrice, i.Quantity, i.UnitPrice * i.Quantity)).ToList() : [],
         o.UpdatedAt, o.CancelReason, o.CancelledBy,

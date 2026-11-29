@@ -39,6 +39,9 @@ public static class PaymentMethods
 /// <summary>Bảng Orders: đơn hàng. Nếu có GroupId thì đơn được tính vào chi tiêu của nhóm.</summary>
 public class Order
 {
+    /// <summary>Tên nhóm khi nhóm của đơn đã bị xóa (GroupId về null). Đơn này không tính vào chi tiêu cá nhân.</summary>
+    public string? FormerGroupName { get; set; }
+
     public int Id { get; set; }
     public string Code { get; set; } = "";
     public int UserId { get; set; }

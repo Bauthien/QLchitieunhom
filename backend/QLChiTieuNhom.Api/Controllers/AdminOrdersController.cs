@@ -73,8 +73,12 @@ public class AdminOrdersController(AppDbContext db, RealtimeNotifier realtime, N
             });
         if (req.Status == OrderStatus.Cancelled && string.IsNullOrWhiteSpace(req.Reason))
             return BadRequest(new { message = "Vui lòng nhập lý do hủy đơn" });
+        if (req.Status == OrderStatus.Confirmed && !order.IsPaid && order.PaymentMethod is PaymentMethods.VietQr or PaymentMethods.VnPay)
+            return BadRequest(new { message = "Đơn chuyển khoản chưa được thanh toán, chưa xác nhận được. Chờ khách chuyển khoản hoặc hủy đơn" });
 
         await using var tx = await db.Database.BeginTransactionAsync();
+        if (!await OrderMoney.ClaimStatusAsync(db, order.Id, order.Status, req.Status))
+            return BadRequest(new { message = "Đơn hàng vừa được xử lý, vui lòng tải lại" });
         if (req.Status == OrderStatus.Cancelled)
         {
             await OrdersController.RestoreStockAsync(db, order);
@@ -85,7 +89,7 @@ public class AdminOrdersController(AppDbContext db, RealtimeNotifier realtime, N
         if (req.Status == OrderStatus.Completed)
         {
             order.CompletedAt = DateTime.Now;
-            if (!order.IsPaid)
+            if (!order.IsPaid && order.PaymentMethod == PaymentMethods.Cod)
             {
                 order.IsPaid = true; // COD: giao xong là đã thu tiền
                 order.PaidAt = DateTime.Now;
@@ -116,6 +120,11 @@ public class AdminOrdersController(AppDbContext db, RealtimeNotifier realtime, N
         if (!req.Approve && string.IsNullOrWhiteSpace(req.Note)) return BadRequest(new { message = "Vui lòng nhập lý do từ chối" });
 
         await using var tx = await db.Database.BeginTransactionAsync();
+        // Duyệt / từ chối chỉ một lần (bấm 2 lần không hoàn tiền, hoàn kho 2 lần)
+        var newReturn = req.Approve ? ReturnStatus.Approved : ReturnStatus.Rejected;
+        if (await db.Orders.Where(o => o.Id == id && o.ReturnStatus == ReturnStatus.Requested)
+                .ExecuteUpdateAsync(s => s.SetProperty(o => o.ReturnStatus, newReturn)) == 0)
+            return BadRequest(new { message = "Yêu cầu trả hàng vừa được xử lý, vui lòng tải lại" });
         order.ReturnNote = string.IsNullOrWhiteSpace(req.Note) ? null : req.Note.Trim();
         if (req.Approve)
         {
@@ -145,6 +154,9 @@ public class AdminOrdersController(AppDbContext db, RealtimeNotifier realtime, N
         var order = await Load(id);
         if (order == null) return NotFound(new { message = "Không tìm thấy đơn hàng" });
         if (order.RefundStatus != RefundStatus.Pending) return BadRequest(new { message = "Đơn hàng không có khoản chờ hoàn tiền" });
+        if (await db.Orders.Where(o => o.Id == id && o.RefundStatus == RefundStatus.Pending)
+                .ExecuteUpdateAsync(s => s.SetProperty(o => o.RefundStatus, RefundStatus.Refunded)) == 0)
+            return BadRequest(new { message = "Đơn hàng vừa được xác nhận hoàn tiền" });
         order.RefundStatus = RefundStatus.Refunded;
         order.RefundedAt = DateTime.Now;
         order.UpdatedAt = DateTime.Now;

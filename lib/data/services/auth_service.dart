@@ -42,8 +42,9 @@ class AuthService {
   Future<void> resetPassword(String email, String otp, String newPassword) =>
       _api.post('/auth/reset-password', {'email': email, 'otp': otp, 'newPassword': newPassword});
 
-  Future<void> changePassword(String? current, String newPassword) =>
-      _api.post('/auth/change-password', {'currentPassword': current, 'newPassword': newPassword});
+  /// Đổi mật khẩu. Server đăng xuất các máy khác và trả token mới cho máy đang dùng.
+  Future<String?> changePassword(String? current, String newPassword) async =>
+      (await _api.post('/auth/change-password', {'currentPassword': current, 'newPassword': newPassword}))['token'];
 
   Future<AppUser> me() async => AppUser.fromJson(await _api.get('/auth/me'));
 

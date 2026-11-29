@@ -1,0 +1,232 @@
+<title>Kiểm tra trước buổi họp</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Bố cục: dải tóm tắt trên cùng, rồi một cột nội dung; màu theo app (xanh trời, xanh than); trạng thái dùng xanh lá / cam */
+:root {
+  --bg: #f3f7fa; --surface: #ffffff; --ink: #0f2533; --muted: #557080; --line: #d9e4ec;
+  --brand: #0284c7; --brand-soft: #e0f2fe; --navy: #0c4a6e;
+  --good: #059669; --good-soft: #dcfce7; --warn: #c2410c; --warn-soft: #ffedd5;
+  --font: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif; --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0b1620; --surface: #12212d; --ink: #e2ecf3; --muted: #93abbb; --line: #24394a;
+  --brand: #38bdf8; --brand-soft: #0e3047; --navy: #bae6fd; --good: #34d399; --good-soft: #0f3a2c; --warn: #fb923c; --warn-soft: #43260f; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0b1620; --surface: #12212d; --ink: #e2ecf3; --muted: #93abbb; --line: #24394a;
+  --brand: #38bdf8; --brand-soft: #0e3047; --navy: #bae6fd; --good: #34d399; --good-soft: #0f3a2c; --warn: #fb923c; --warn-soft: #43260f; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 16px; line-height: 1.6; }
+.wrap { max-width: 920px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 2rem 4rem; }
+h1, h2, h3 { color: var(--navy); line-height: 1.25; text-wrap: balance; }
+h1 { font-size: clamp(1.7rem, 4vw, 2.4rem); margin: .2rem 0 .4rem; font-weight: 800; }
+h2 { font-size: 1.35rem; margin: 2.2rem 0 .6rem; }
+h3 { font-size: 1.05rem; margin: 1.4rem 0 .4rem; }
+.eyebrow { font-size: .78rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.lead { color: var(--muted); max-width: 66ch; }
+code { font-family: var(--mono); font-size: .88em; background: var(--brand-soft); color: var(--navy); padding: .05rem .35rem; border-radius: 5px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 1.4rem 0; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: .8rem 1rem; }
+.stat b { display: block; font-size: 1.6rem; color: var(--navy); font-variant-numeric: tabular-nums; }
+.stat span { color: var(--muted); font-size: .9rem; }
+.status { display: inline-flex; align-items: center; gap: .4rem; font-weight: 700; padding: .25rem .7rem; border-radius: 999px; font-size: .9rem; }
+.ok { background: var(--good-soft); color: var(--good); }
+.todo { background: var(--warn-soft); color: var(--warn); }
+.steps { list-style: none; padding: 0; margin: .8rem 0; display: grid; gap: 8px; counter-reset: s; }
+.steps li { counter-increment: s; position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: .7rem 1rem .7rem 3rem; }
+.steps li::before { content: counter(s); position: absolute; left: .9rem; top: .75rem; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--brand); color: var(--surface); font-weight: 700; font-size: .8rem; display: grid; place-items: center; }
+.pre { font-family: var(--mono); font-size: .85rem; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: .5rem .7rem; margin-top: .4rem; overflow-x: auto; white-space: pre; }
+.person { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 1rem 1.1rem; margin: 1rem 0; }
+.person h3 { margin-top: 0; display: flex; flex-wrap: wrap; gap: .5rem; align-items: baseline; }
+.person h3 small { color: var(--muted); font-weight: 500; font-size: .85rem; }
+.person ul { margin: .3rem 0 0; padding-left: 1.2rem; }
+.person li { margin: .25rem 0; }
+.check { list-style: none; padding: 0; margin: .5rem 0 0; }
+.check li { display: grid; grid-template-columns: 1.4rem minmax(0, 1fr); gap: .5rem; padding: .35rem 0; border-bottom: 1px dashed var(--line); }
+.check li:last-child { border-bottom: 0; }
+.check input { width: 1.1rem; height: 1.1rem; margin-top: .25rem; accent-color: var(--good); }
+.check label { cursor: pointer; }
+.check input:checked + label { color: var(--muted); text-decoration: line-through; }
+.progress { font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.note { background: var(--warn-soft); border-radius: 12px; padding: .8rem 1rem; margin: 1rem 0; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: .93rem; }
+th, td { text-align: left; padding: .5rem .8rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+tr:last-child td { border-bottom: 0; }
+a { color: var(--brand); }
+input:focus-visible, a:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+</style>
+
+<div class="wrap">
+  <div class="eyebrow">Đồ án Quản lý chi tiêu nhóm · cập nhật 29/11/2026</div>
+  <h1>Kiểm tra trước buổi họp</h1>
+  <p class="lead">Tóm tắt lần kiểm tra toàn bộ app: chạy thử từng chức năng, đi qua từng màn hình, những gì đã sửa và việc mỗi người cần thử lại trong buổi họp.</p>
+  <p><span class="status ok">✓ App chạy ổn, không còn lỗi đã biết</span> <span class="status todo">Code mới chưa đẩy lên GitHub</span></p>
+
+  <div class="stats">
+    <div class="stat"><b>259/259</b><span>phép thử tự động phía server đạt</span></div>
+    <div class="stat"><b>11/11</b><span>phép thử Flutter (lưu SQLite, giao diện) đạt</span></div>
+    <div class="stat"><b>72</b><span>lần mở màn hình (máy tính, điện thoại, giao diện tối, admin, dữ liệu thật)</span></div>
+    <div class="stat"><b>0</b><span>lỗi trong console khi đi qua các màn</span></div>
+    <div class="stat"><b>35</b><span>chỗ đã sửa trong các lượt rà soát</span></div>
+  </div>
+
+  <h2>Đầu buổi họp làm gì</h2>
+  <ol class="steps">
+    <li><b>Tân đẩy code mới lên GitHub</b> (3 lượt sửa gần nhất đang nằm trên máy Tân, chưa commit).</li>
+    <li><b>Mọi người lấy code mới:</b><div class="pre">git checkout develop
+git pull
+flutter pub get</div></li>
+    <li><b>Chạy lại backend</b> (bấm <code>chia_se_web.bat</code> hoặc chạy lại project backend). DB cũ tự thêm các cột mới, không cần xóa DB (đã thử trên bản sao DB thật của Tân).</li>
+    <li><b>Mỗi người thử phần của mình</b> theo danh sách bên dưới, đánh dấu từng dòng. Thấy gì lạ thì ghi lại tên màn hình và các bước bấm.</li>
+  </ol>
+  <div class="note"><b>Lưu ý sau khi cập nhật:</b> ai đổi mật khẩu thì các máy khác đang đăng nhập tài khoản đó sẽ bị đăng xuất (đây là tính năng mới). Đơn chuyển khoản chưa trả tiền giờ admin không xác nhận được, phải chờ khách thanh toán hoặc hủy.<br>Máy nào không có file <code>appsettings.Local.json</code> (cấu hình Gmail, không có trên GitHub) thì mã OTP hiện thẳng trên màn hình xác thực, vẫn thử đăng ký bình thường được.</div>
+
+  <h2>Đã kiểm tra những gì</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Cách kiểm tra</th><th>Phạm vi</th><th>Kết quả</th></tr></thead>
+    <tbody>
+      <tr><td>Phép thử tự động gọi thẳng server (11 bộ)</td><td>Đăng ký, OTP, đăng nhập, bạn bè, giỏ hàng, đặt hàng, hủy, trả hàng, hoàn tiền, quỹ, thu chi, công nợ, rời/vào nhóm, admin, báo cáo, bấm nhiều lần cùng lúc</td><td>259/259 đạt</td></tr>
+      <tr><td>Đi qua từng màn hình bằng trình duyệt tự động, chụp ảnh và đọc lỗi console</td><td>20 màn thành viên trên máy tính, 20 màn trên điện thoại (400px), 20 màn giao diện tối, 8 màn admin</td><td>Không màn nào lỗi hay trắng; sửa 5 chỗ khó nhìn</td></tr>
+      <tr><td>Đọc lại toàn bộ code server</td><td>Tiền, kho, quyền, dữ liệu đầu vào</td><td>2 lượt rà soát, sửa 24 chỗ</td></tr>
+      <tr><td>Chạy bản mới trên <b>bản sao DB thật</b> của Tân (9 người dùng, 27 đơn, 4 nhóm)</td><td>Tự nâng cấp cột mới; đọc chi tiết nhóm, công nợ, quỹ, thu chi, thống kê, nhật ký của cả 4 nhóm; 27 đơn hàng; trang admin</td><td>Không lỗi; tổng công nợ mỗi nhóm đều bằng 0; số trên màn hình khớp nhau</td></tr>
+      <tr><td><code>flutter analyze</code>, <code>flutter test</code></td><td>Toàn bộ mã Flutter</td><td>Không cảnh báo; 11/11 đạt</td></tr>
+      <tr><td>Build bản Android (<code>flutter build apk --release</code>)</td><td>Toàn bộ app</td><td>Lúc đầu lỗi biên dịch Kotlin (dự án ở ổ D:, thư viện ở ổ C:); đã sửa trong <code>android/gradle.properties</code>, build ra APK 66,6 MB</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>Đã sửa gì, theo từng người</h2>
+  <p class="lead">Gồm cả 3 lượt: rà soát logic lần 1, lần 2 và lượt đi qua giao diện hôm nay. Mỗi người nên đọc phần của mình để trả lời được khi bị hỏi.</p>
+
+  <div class="person"><h3>Người 1 <small>Tài khoản, bạn bè</small></h3><ul>
+    <li>Nhập sai OTP 5 lần thì mã bị hủy, phải gửi lại mã (chống dò mã 6 số).</li>
+    <li>Đổi mật khẩu hoặc quên mật khẩu: các máy khác đang đăng nhập bị đăng xuất; máy đang đổi vẫn dùng tiếp.</li>
+    <li>Tìm bạn bè che email người lạ (<code>l***@qlchitieu.com</code>), chỉ hiện đủ khi đã là bạn hoặc tìm đúng email/SĐT.</li>
+    <li>Xóa tài khoản bị chặn khi còn công nợ ở nhóm nào đó.</li>
+    <li>Dữ liệu mẫu: Tân, Lan, Minh đã là bạn bè sẵn (để thử "Thêm bạn vào nhóm").</li>
+  </ul></div>
+
+  <div class="person"><h3>Người 2 <small>Admin, thông báo, báo cáo, giao diện</small></h3><ul>
+    <li>Doanh thu ở trang Tổng quan chỉ tính đơn đã giao xong, theo ngày hoàn thành.</li>
+    <li>Đơn chuyển khoản chưa trả tiền: admin chưa xác nhận được, trên danh sách hiện "Chờ khách chuyển khoản".</li>
+    <li>Duyệt trả hàng, xác nhận hoàn tiền, đổi trạng thái đơn: bấm nhiều lần cùng lúc cũng chỉ xử lý 1 lần.</li>
+    <li>Sửa sản phẩm: quay lại được ảnh cũ sau khi đổi ảnh.</li>
+    <li>Trang Thống kê nhóm trên điện thoại: không gãy chữ, số tiền không xuống dòng, khung chú thích không tràn; biểu đồ không vẽ các tháng chưa tới.</li>
+    <li>Thống kê "thu" trừ phần tiền quỹ đã trả lại; bảng "theo thành viên" tính cả tiền góp quỹ đã dùng.</li>
+  </ul></div>
+
+  <div class="person"><h3>Người 3 <small>Mua hàng, thanh toán, quỹ nhóm</small></h3><ul>
+    <li>Hủy đơn bấm nhiều lần: chỉ hoàn kho, hoàn quỹ 1 lần. Hoàn kho cộng thẳng trong một câu lệnh, không làm mất số khi người khác đang đặt.</li>
+    <li>"Giả lập thanh toán" chỉ dùng cho đơn chuyển khoản đang chờ.</li>
+    <li>Nạp quỹ bấm "đã chuyển khoản" nhiều lần: chỉ cộng 1 lần.</li>
+    <li>Đơn trả bằng quỹ: tiền tính cho người đã nạp, theo tỷ lệ tiền mỗi người còn trong quỹ.</li>
+    <li>Nút <b>"Trả lại quỹ cho thành viên"</b> (trưởng nhóm): chia lại phần tiền chưa dùng cho đúng người nạp.</li>
+    <li>Nhóm đã qua ngày kết thúc thì không đặt đơn tính vào nhóm được.</li>
+  </ul></div>
+
+  <div class="person"><h3>Người 4 <small>Nhóm, chia tiền, công nợ</small></h3><ul>
+    <li>Trả nợ không vượt số đang nợ (gõ dư số 0 bị chặn). "Nhắc trả" mỗi giờ 1 lần.</li>
+    <li>Xóa thành viên thì mã mời tự đổi; trưởng/phó nhóm có nút "Đổi mã mời".</li>
+    <li>Người đã rời còn nợ thấy mục "Công nợ ở nhóm bạn đã rời" để trả hoặc nhận nốt.</li>
+    <li>Sửa được khoản chi cũ có người đã rời (giữ phần của họ); người đã rời không sửa/xóa được khoản.</li>
+    <li>Xóa nhóm chỉ khi hết công nợ và quỹ đã trả lại; đơn của nhóm vẫn giữ tên nhóm, không thành chi tiêu cá nhân.</li>
+    <li>Chuyển quyền trưởng nhóm; trưởng nhóm cũ thành phó nhóm và rời được.</li>
+    <li>Không ghi khoản chi ở ngày tương lai hoặc khi nhóm đã kết thúc.</li>
+    <li>Sửa/xóa khoản chi thì người bị đổi phần chịu nhận thông báo.</li>
+    <li>Form ghi khoản tự đoán danh mục theo nội dung (gõ "tiền điện" → Điện nước).</li>
+    <li>Trang Công nợ có bảng cộng trừ rõ từng dòng; danh sách thành viên hiện công nợ hiện tại (trả xong về 0).</li>
+  </ul></div>
+
+  <div class="person"><h3>Chung <small>Build, dữ liệu mẫu</small></h3><ul>
+    <li>Build Android được trở lại: thêm <code>kotlin.incremental=false</code> vào <code>android/gradle.properties</code>.</li>
+    <li>Dữ liệu mẫu (DB mới): đơn đã hoàn thành có ngày hoàn thành, nhật ký nhóm có sẵn vài dòng.</li>
+  </ul></div>
+
+  <h2>Chưa kiểm tra được, cần người thật thử</h2>
+  <p class="lead">Những phần này cần tài khoản, thiết bị hoặc dịch vụ bên ngoài nên trình duyệt tự động không thử được.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Phần</th><th>Thử thế nào</th></tr></thead>
+    <tbody>
+      <tr><td>Đăng nhập Google, Facebook, Zalo</td><td>Bấm từng nút trên máy đã cấu hình (Firebase, Zalo App ID), đăng nhập bằng tài khoản thật.</td></tr>
+      <tr><td>Gửi email OTP thật</td><td>Trên máy Tân (có cấu hình Gmail): đăng ký bằng email thật, kiểm tra hộp thư (cả mục Spam).</td></tr>
+      <tr><td>App trên điện thoại Android</td><td>Máy ảo: cài <code>build/app/outputs/flutter-apk/app-release.apk</code>, app tự gọi backend ở <code>10.0.2.2:5080</code>. Điện thoại thật: chạy <code>flutter run --dart-define=API_URL=http://IP_MÁY_TÍNH:5080</code>, cùng Wi-Fi với máy tính.</td></tr>
+      <tr><td>Chia sẻ web qua ngrok</td><td>Chạy <code>chia_se_web.bat</code>, mở link ngrok trên điện thoại, đăng nhập và thử đặt hàng.</td></tr>
+      <tr><td>Chuyển khoản / VNPay thật</td><td>App hiện mã VietQR đúng số tiền và nội dung; việc báo "đã nhận tiền" hiện vẫn bấm giả lập.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>Danh sách thử tay trong buổi họp</h2>
+  <p class="lead">Đánh dấu khi thử xong. Dấu chỉ lưu trên máy của người đang xem. Tài khoản mẫu: <code>member@qlchitieu.com</code> (Tân), <code>lan@qlchitieu.com</code>, <code>minh@qlchitieu.com</code> mật khẩu <code>Member@123</code>; admin <code>admin@qlchitieu.com</code> / <code>Admin@123</code>.</p>
+  <p class="progress" id="progress"></p>
+
+  <h3>Người 1</h3>
+  <ul class="check" data-group="n1">
+    <li><input type="checkbox" id="n1a"><label for="n1a">Đăng ký tài khoản mới, nhập sai OTP 5 lần thấy báo "mã đã bị hủy", gửi lại mã rồi nhập đúng.</label></li>
+    <li><input type="checkbox" id="n1b"><label for="n1b">Đăng nhập cùng một tài khoản trên 2 trình duyệt, đổi mật khẩu ở trình duyệt 1: trình duyệt 2 bị đăng xuất, trình duyệt 1 vẫn dùng được.</label></li>
+    <li><input type="checkbox" id="n1c"><label for="n1c">Tìm bạn theo tên người lạ: email bị che. Tìm đúng email: hiện đủ.</label></li>
+    <li><input type="checkbox" id="n1d"><label for="n1d">Tài khoản còn nợ trong nhóm bấm xóa tài khoản: bị chặn, báo tên nhóm và số tiền.</label></li>
+    <li><input type="checkbox" id="n1e"><label for="n1e">Đăng nhập bằng Google (và Zalo nếu đã có App ID) trên máy Tân.</label></li>
+  </ul>
+
+  <h3>Người 2</h3>
+  <ul class="check" data-group="n2">
+    <li><input type="checkbox" id="n2a"><label for="n2a">Đặt đơn COD mới: doanh thu trang Tổng quan không đổi. Admin chuyển tới "Hoàn thành": doanh thu tăng.</label></li>
+    <li><input type="checkbox" id="n2b"><label for="n2b">Đặt đơn chuyển khoản, chưa thanh toán: admin thấy "Chờ khách chuyển khoản", không có nút xác nhận.</label></li>
+    <li><input type="checkbox" id="n2c"><label for="n2c">Sửa sản phẩm, đổi ảnh, lưu, mở lại bấm "Dùng lại ảnh cũ", lưu: ảnh về như cũ.</label></li>
+    <li><input type="checkbox" id="n2d"><label for="n2d">Mở trang Thống kê nhóm trên điện thoại (hoặc thu nhỏ trình duyệt): chữ, số, biểu đồ hiển thị gọn.</label></li>
+    <li><input type="checkbox" id="n2e"><label for="n2e">Bật giao diện tối trong Thiết lập cá nhân, đi qua vài màn: chữ đọc rõ.</label></li>
+    <li><input type="checkbox" id="n2f"><label for="n2f">Đăng nhập thành viên, vào nhóm, menu ⋮ → Xuất Excel / Xuất PDF tháng này: mở được file, số liệu khớp màn hình.</label></li>
+  </ul>
+
+  <h3>Người 3</h3>
+  <ul class="check" data-group="n3">
+    <li><input type="checkbox" id="n3a"><label for="n3a">Thêm hàng vào giỏ, đặt hàng cho nhóm bằng tiền mặt, hủy đơn có lý do: kho trả lại đúng số.</label></li>
+    <li><input type="checkbox" id="n3b"><label for="n3b">Lan nạp quỹ 200.000, Tân đặt đơn trả bằng quỹ: ở trang nhóm, Lan có "tiền góp quỹ đã dùng" và được nhận lại.</label></li>
+    <li><input type="checkbox" id="n3c"><label for="n3c">Trưởng nhóm bấm "Trả lại quỹ cho thành viên": quỹ về 0, Lan nhận thông báo số tiền được trả.</label></li>
+    <li><input type="checkbox" id="n3d"><label for="n3d">Đơn đã hoàn thành: yêu cầu trả hàng kèm ảnh, admin duyệt, đơn thành "Đã trả hàng".</label></li>
+  </ul>
+
+  <h3>Người 4</h3>
+  <ul class="check" data-group="n4">
+    <li><input type="checkbox" id="n4a"><label for="n4a">Ghi khoản chi "Tiền điện" 300.000 chia đều 3 người, xem câu xem trước, lưu, mở trang Công nợ xem bảng cộng trừ.</label></li>
+    <li><input type="checkbox" id="n4b"><label for="n4b">Lan bấm "Tôi đã trả", Tân nhận thông báo, bấm vào mở thẳng trang Công nợ, bấm "Đã nhận": Lan về 0 ₫.</label></li>
+    <li><input type="checkbox" id="n4c"><label for="n4c">Thử ghi trả nợ số lớn hơn số đang nợ: bị chặn, báo số tối đa.</label></li>
+    <li><input type="checkbox" id="n4d"><label for="n4d">Xóa Minh khỏi nhóm: mã mời đổi, Minh không vào lại bằng mã cũ; Minh thấy "Công nợ ở nhóm bạn đã rời".</label></li>
+    <li><input type="checkbox" id="n4e"><label for="n4e">Ghi khoản thu "Bán ve chai" do Tân giữ: thẻ ghi rõ Tân cần đưa ai bao nhiêu.</label></li>
+    <li><input type="checkbox" id="n4f"><label for="n4f">Chuyển trưởng nhóm cho Lan, Tân rời nhóm được.</label></li>
+  </ul>
+
+  <h2>Còn để lại, có thể bàn trong buổi họp</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Việc</th><th>Vì sao chưa làm</th></tr></thead>
+    <tbody>
+      <tr><td>Nút "Giả lập thanh toán" và "Giả lập nạp quỹ"</td><td>Giữ để demo. Chạy thật phải nối với thông báo từ ngân hàng.</td></tr>
+      <tr><td>Admin khóa tài khoản người còn nợ</td><td>Khóa là công cụ xử lý vi phạm nên không chặn; cần thì mở khóa để người đó thanh toán.</td></tr>
+      <tr><td>Biểu đồ doanh thu 7 ngày trên dữ liệu mẫu trống</td><td>Đơn mẫu hoàn thành trước 7 ngày gần nhất; dữ liệu thật sẽ có.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>Tài liệu liên quan</h2>
+  <ul>
+    <li><a href="https://claude.ai/artifact/A9SZ9oEjciVMQtW3623oSc">Phân công và câu hỏi bảo vệ</a>: tra nhanh chức năng ở tệp nào, hàm nào.</li>
+    <li><a href="https://claude.ai/artifact/J2LWEJ8tLiLVktvAvMgzBd">Sổ tay Nhóm chi tiêu</a>: hướng dẫn dùng mục Nhóm, có ô thử tính công nợ.</li>
+  </ul>
+</div>
+
+<script>
+(() => {
+  const boxes = [...document.querySelectorAll('.check input')];
+  const key = 'kiemtra-hop-' ;
+  const read = (id) => { try { return localStorage.getItem(key + id) === '1'; } catch { return false; } };
+  const write = (id, v) => { try { localStorage.setItem(key + id, v ? '1' : '0'); } catch {} };
+  const update = () => {
+    const done = boxes.filter((b) => b.checked).length;
+    document.getElementById('progress').textContent = `Đã thử ${done}/${boxes.length} mục`;
+  };
+  boxes.forEach((b) => { b.checked = read(b.id); b.addEventListener('change', () => { write(b.id, b.checked); update(); }); });
+  update();
+})();
+</script>

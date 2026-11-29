@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using QLChiTieuNhom.Api.Common;
 using QLChiTieuNhom.Api.Data;
 using QLChiTieuNhom.Api.Models;
@@ -18,13 +19,33 @@ public record SettlementRequest(int? FromUserId, int ToUserId, decimal Amount, s
 [ApiController]
 [Route("api/groups/{groupId:int}/debts")]
 [Authorize]
-public class GroupDebtsController(AppDbContext db, GroupMoney money, NotificationService notify, RealtimeNotifier realtime) : ControllerBase
+public class GroupDebtsController(AppDbContext db, GroupMoney money, NotificationService notify, RealtimeNotifier realtime,
+    IMemoryCache cache) : ControllerBase
 {
+    /// <summary>Thành viên hiện tại, hoặc người đã rời nhóm (vẫn xem và tất toán được công nợ cũ của mình).</summary>
+    private Task<bool> InGroupOrFormer(int groupId, int uid) =>
+        db.GroupMemberPeriods.AnyAsync(p => p.GroupId == groupId && p.UserId == uid);
+
+    /// <summary>
+    /// Số tiền tối đa được ghi trả từ A cho B mà không làm đảo nợ: không quá số A đang nợ và không quá số B được nhận lại,
+    /// trừ các khoản A đã báo trả B đang chờ xác nhận (khoản đang chờ có thể được bỏ qua khi tính lại lúc xác nhận).
+    /// </summary>
+    private async Task<decimal> MaxSettleAsync(int groupId, int from, int to, int? exceptPendingId = null)
+    {
+        var (balances, _) = await money.DebtsAsync(groupId);
+        var owe = -(balances.FirstOrDefault(b => b.UserId == from)?.Net ?? 0);
+        var credit = balances.FirstOrDefault(b => b.UserId == to)?.Net ?? 0;
+        var pending = await db.Settlements.Where(x => x.GroupId == groupId && x.FromUserId == from && x.ToUserId == to
+                                                      && x.Status == "Pending" && x.Id != exceptPendingId)
+            .SumAsync(x => (decimal?)x.Amount) ?? 0;
+        return Math.Max(0, Math.Min(owe, credit) - pending);
+    }
+
     [HttpGet]
     public async Task<IActionResult> Get(int groupId)
     {
         var uid = User.GetUserId();
-        if (!await db.GroupMembers.AnyAsync(m => m.GroupId == groupId && m.UserId == uid))
+        if (!await InGroupOrFormer(groupId, uid))
             return StatusCode(403, new { message = "Bạn không ở trong nhóm này" });
         var (balances, transfers) = await money.DebtsAsync(groupId);
         var settlements = await db.Settlements.Include(s => s.FromUser).Include(s => s.ToUser)
@@ -47,7 +68,8 @@ public class GroupDebtsController(AppDbContext db, GroupMoney money, Notificatio
     {
         var uid = User.GetUserId();
         var memberIds = await db.GroupMembers.Where(m => m.GroupId == groupId).Select(m => m.UserId).ToListAsync();
-        if (!memberIds.Contains(uid)) return StatusCode(403, new { message = "Bạn không ở trong nhóm này" });
+        // Người đã rời nhóm vẫn trả / nhận được nợ cũ
+        if (!memberIds.Contains(uid) && !await InGroupOrFormer(groupId, uid)) return StatusCode(403, new { message = "Bạn không ở trong nhóm này" });
         var from = req.FromUserId ?? uid;
         if (from != uid && req.ToUserId != uid) return BadRequest(new { message = "Chỉ ghi được khoản mình trả hoặc mình nhận" });
         if (from == req.ToUserId) return BadRequest(new { message = "Người trả và người nhận phải khác nhau" });
@@ -56,6 +78,9 @@ public class GroupDebtsController(AppDbContext db, GroupMoney money, Notificatio
         if (!memberIds.Contains(counterpart) && !await db.GroupMemberPeriods.AnyAsync(p => p.GroupId == groupId && p.UserId == counterpart))
             return BadRequest(new { message = "Người này chưa từng ở trong nhóm" });
         if (req.Amount < 1000 || req.Amount % 1 != 0) return BadRequest(new { message = "Số tiền tối thiểu 1.000 ₫, là số nguyên" });
+        var max = await MaxSettleAsync(groupId, from, req.ToUserId);
+        if (max < 1) return BadRequest(new { message = "Hiện không có khoản nợ nào giữa hai người này (hoặc đã báo trả đủ, đang chờ xác nhận)" });
+        if (req.Amount > max) return BadRequest(new { message = $"Số tiền lớn hơn số đang nợ. Tối đa {OrderMoney.Money(max)}" });
 
         var receiverRecords = req.ToUserId == uid; // người nhận tự ghi thì coi như đã xác nhận
         var s = new Settlement
@@ -83,12 +108,17 @@ public class GroupDebtsController(AppDbContext db, GroupMoney money, Notificatio
     public async Task<IActionResult> Remind(int groupId, int userId)
     {
         var uid = User.GetUserId();
-        if (!await db.GroupMembers.AnyAsync(m => m.GroupId == groupId && m.UserId == uid))
+        if (!await InGroupOrFormer(groupId, uid))
             return StatusCode(403, new { message = "Bạn không ở trong nhóm này" });
+        // Mỗi người chỉ nhắc một người một lần mỗi giờ (tránh spam thông báo)
+        var key = $"remind-{groupId}-{uid}-{userId}";
+        if (cache.TryGetValue(key, out DateTime last))
+            return BadRequest(new { message = $"Bạn vừa nhắc lúc {last:HH:mm}. Mỗi giờ chỉ nhắc được một lần" });
         var (_, transfers) = await money.DebtsAsync(groupId);
         var t = transfers.FirstOrDefault(x => x.FromUserId == userId && x.ToUserId == uid);
         if (t == null) return BadRequest(new { message = "Người này không nợ bạn" });
         var groupName = await db.Groups.Where(g => g.Id == groupId).Select(g => g.Name).FirstAsync();
+        cache.Set(key, DateTime.Now, TimeSpan.FromHours(1));
         await notify.NotifyAsync(userId, "settlement", $"{t.ToName} nhắc bạn trả {OrderMoney.Money(t.Amount)}",
             $"Nhóm {groupName}. Vào mục Công nợ, chuyển tiền rồi bấm \"Tôi đã trả\"", $"debts:{groupId}");
         return Ok(new { message = $"Đã nhắc {t.FromName} trả {OrderMoney.Money(t.Amount)}" });
@@ -102,6 +132,12 @@ public class GroupDebtsController(AppDbContext db, GroupMoney money, Notificatio
         if (s == null) return NotFound(new { message = "Không tìm thấy khoản trả nợ" });
         if (s.ToUserId != uid) return StatusCode(403, new { message = "Chỉ người nhận tiền được xác nhận" });
         if (s.Status != "Pending") return BadRequest(new { message = "Khoản này đã được xác nhận" });
+        // Công nợ có thể đã đổi từ lúc báo trả (sửa / xóa khoản chi): không cho xác nhận số làm đảo nợ
+        var max = await MaxSettleAsync(groupId, s.FromUserId, s.ToUserId, s.Id);
+        if (s.Amount > max + 1)
+            return BadRequest(new { message = $"Số tiền lớn hơn số đang nợ hiện tại ({OrderMoney.Money(max)}). Hãy bấm \"Chưa nhận\" để người trả báo lại đúng số" });
+        if (await db.Settlements.Where(x => x.Id == s.Id && x.Status == "Pending").ExecuteUpdateAsync(x => x.SetProperty(y => y.Status, "Confirmed")) == 0)
+            return BadRequest(new { message = "Khoản này đã được xác nhận" });
         s.Status = "Confirmed";
         s.ConfirmedAt = DateTime.Now;
         GroupLog.Add(db, groupId, uid, $"đã xác nhận nhận {OrderMoney.Money(s.Amount)}");

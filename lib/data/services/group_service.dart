@@ -145,6 +145,21 @@ class GroupService {
       (await _api.post('/groups/$id/members', {'userIds': userIds}))['message'];
 
   Future<void> leave(int id) => _api.post('/groups/$id/leave');
+
+  /// Đổi mã mời (trưởng / phó nhóm). Trả về mã mới.
+  Future<String> renewInviteCode(int id) async => (await _api.post('/groups/$id/invite-code'))['inviteCode'];
+
+  /// Trưởng nhóm chuyển quyền cho thành viên khác.
+  Future<String> transferOwner(int id, int userId) async => (await _api.put('/groups/$id/owner/$userId'))['message'];
+
+  /// Nhóm đã rời nhưng còn công nợ / khoản trả nợ đang chờ.
+  Future<List<({int id, String name, double net, int pending})>> formerGroups() async => [
+    for (final j in (await _api.get('/groups/former')) as List)
+      (id: j['id'] as int, name: j['name'] as String, net: (j['net'] as num).toDouble(), pending: j['pending'] as int),
+  ];
+
+  /// Trưởng nhóm trả lại toàn bộ tiền quỹ còn lại cho người đã nạp.
+  Future<String> returnFund(int id) async => (await _api.post('/groups/$id/fund/return'))['message'];
   Future<void> removeMember(int id, int userId) => _api.delete('/groups/$id/members/$userId');
   Future<void> delete(int id) => _api.delete('/groups/$id');
 }

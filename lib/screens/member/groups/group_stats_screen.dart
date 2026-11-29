@@ -82,6 +82,7 @@ class _GroupStatsScreenState extends State<GroupStatsScreen> {
             SegmentedButton<String>(
               segments: [for (final p in _periods) ButtonSegment(value: p.$1, label: Text(p.$2))],
               selected: {_period},
+              showSelectedIcon: false, // điện thoại hẹp: dấu tích làm chữ "Tháng" bị gãy dòng
               onSelectionChanged: (v) => setState(() {
                 _period = v.first;
                 _load();
@@ -138,9 +139,14 @@ class _GroupStatsScreenState extends State<GroupStatsScreen> {
             children: [
               Icon(icon, color: color),
               const SizedBox(height: 6),
-              Text(
-                Fmt.money(v),
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: color),
+              // Số dài (VD -2.328.000 ₫) thì thu nhỏ cho vừa ô, không xuống dòng
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  Fmt.money(v),
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: color),
+                ),
               ),
               Text(label, style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
             ],
@@ -171,8 +177,11 @@ class _GroupStatsScreenState extends State<GroupStatsScreen> {
     }
     final top = maxV <= 0 ? step * 4 : ((maxV * 1.1) / step).ceil() * step;
     final labelEvery = math.max(1, (s.series.length / 8).ceil()); // tối đa ~8 nhãn trục ngang cho đỡ chồng chữ
+    // Kỳ chưa tới (VD tháng 12 khi mới tháng 11) chưa có số: không vẽ, tránh đường tụt về 0 gây hiểu lầm
+    final now = DateTime.now();
+    final shown = s.series.where((p) => !p.from.isAfter(now)).length;
     LineChartBarData line(List<double> values, Color color) => LineChartBarData(
-      spots: [for (var i = 0; i < values.length; i++) FlSpot(i.toDouble(), values[i])],
+      spots: [for (var i = 0; i < values.length && i < math.max(shown, 1); i++) FlSpot(i.toDouble(), values[i])],
       color: color,
       barWidth: 3,
       isCurved: s.series.length <= 12, // nhiều điểm (theo ngày) thì vẽ đường gấp khúc cho dễ đọc
@@ -205,6 +214,8 @@ class _GroupStatsScreenState extends State<GroupStatsScreen> {
                 LineChartData(
                   minY: 0,
                   maxY: top,
+                  minX: 0,
+                  maxX: (s.series.length - 1).toDouble(),
                   gridData: FlGridData(
                     drawVerticalLine: false,
                     horizontalInterval: step,
@@ -214,6 +225,8 @@ class _GroupStatsScreenState extends State<GroupStatsScreen> {
                   lineTouchData: LineTouchData(
                     touchTooltipData: LineTouchTooltipData(
                       getTooltipColor: (_) => AppColors.navy,
+                      fitInsideHorizontally: true, // không tràn ra ngoài màn hình hẹp
+                      fitInsideVertically: true,
                       getTooltipItems: (spots) => [
                         for (final sp in spots)
                           LineTooltipItem(

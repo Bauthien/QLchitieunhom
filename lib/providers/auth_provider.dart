@@ -89,7 +89,14 @@ class AuthProvider extends ChangeNotifier {
   Future<void> resetPassword(String email, String otp, String newPassword) => _service.resetPassword(email.trim(), otp.trim(), newPassword);
 
   Future<void> changePassword(String? current, String newPassword) async {
-    await _service.changePassword(current, newPassword);
+    final token = await _service.changePassword(current, newPassword);
+    if (token != null) {
+      // Token cũ hết hiệu lực sau khi đổi mật khẩu: dùng token mới để không bị đăng xuất trên máy này
+      ApiClient.instance.token = token;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_tokenKey, token);
+      RealtimeService.instance.connect(token);
+    }
     await refreshMe();
   }
 

@@ -36,6 +36,8 @@ public static class SchemaUpgrade
         """,
         // Đợt 2: hủy đơn có lý do, trả hàng, hoàn tiền
         "IF COL_LENGTH('Products','PreviousImageUrl') IS NULL ALTER TABLE [Products] ADD [PreviousImageUrl] nvarchar(500) NULL",
+        "IF COL_LENGTH('Orders','FormerGroupName') IS NULL ALTER TABLE [Orders] ADD [FormerGroupName] nvarchar(200) NULL",
+        "IF COL_LENGTH('Users','TokenVersion') IS NULL ALTER TABLE [Users] ADD [TokenVersion] int NOT NULL CONSTRAINT [DF_Users_TokenVersion] DEFAULT 0",
         "IF COL_LENGTH('Orders','CancelReason') IS NULL ALTER TABLE [Orders] ADD [CancelReason] nvarchar(500) NULL",
         "IF COL_LENGTH('Orders','CancelledBy') IS NULL ALTER TABLE [Orders] ADD [CancelledBy] nvarchar(20) NULL",
         "IF COL_LENGTH('Orders','CompletedAt') IS NULL ALTER TABLE [Orders] ADD [CompletedAt] datetime2 NULL",
@@ -70,6 +72,7 @@ public static class SchemaUpgrade
         "IF COL_LENGTH('Groups','EndDate') IS NULL ALTER TABLE [Groups] ADD [EndDate] datetime2 NULL",
         "IF COL_LENGTH('GroupMembers','IsCoAdmin') IS NULL ALTER TABLE [GroupMembers] ADD [IsCoAdmin] bit NOT NULL CONSTRAINT [DF_GroupMembers_IsCoAdmin] DEFAULT 0",
         "IF COL_LENGTH('Users','PendingEmail') IS NULL ALTER TABLE [Users] ADD [PendingEmail] nvarchar(150) NULL",
+        "IF COL_LENGTH('Users','OtpAttempts') IS NULL ALTER TABLE [Users] ADD [OtpAttempts] int NOT NULL CONSTRAINT [DF_Users_OtpAttempts] DEFAULT 0",
         // Bổ sung: ảnh hóa đơn, ngân sách cá nhân
         "IF COL_LENGTH('Users','PersonalMonthlyBudget') IS NULL ALTER TABLE [Users] ADD [PersonalMonthlyBudget] decimal(18,0) NOT NULL CONSTRAINT [DF_Users_PersonalMonthlyBudget] DEFAULT 0",
         "IF COL_LENGTH('Users','PersonalBudgetAlert') IS NULL ALTER TABLE [Users] ADD [PersonalBudgetAlert] nvarchar(30) NULL",

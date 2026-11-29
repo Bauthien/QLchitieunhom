@@ -211,7 +211,8 @@ details.faq p { color: var(--ink); }
           <tr><td>Sửa / xóa khoản chi</td><td>Mọi khoản</td><td>Mọi khoản</td><td>Khoản mình tạo hoặc mình trả</td></tr>
           <tr><td>Sửa tên, ảnh, ngân sách, thời gian nhóm</td><td>Có</td><td>Có</td><td>Không</td></tr>
           <tr><td>Thêm / xóa thành viên thường</td><td>Có</td><td>Có</td><td>Không</td></tr>
-          <tr><td>Chọn / bỏ phó nhóm, xóa nhóm</td><td>Có</td><td>Không</td><td>Không</td></tr>
+          <tr><td>Đổi mã mời</td><td>Có</td><td>Có</td><td>Không</td></tr>
+          <tr><td>Chọn / bỏ phó nhóm, chuyển quyền trưởng nhóm, trả lại quỹ, xóa nhóm</td><td>Có</td><td>Không</td><td>Không</td></tr>
         </tbody>
       </table></div>
       <p class="note tip"><b>Mẹo:</b> chọn một người cẩn thận làm phó nhóm để có người sửa giúp khi trưởng nhóm bận.</p>
@@ -272,6 +273,8 @@ details.faq p { color: var(--ink); }
       <h3>Khi dùng quỹ trả đơn, tiền là của ai</h3>
       <p class="prose">Tiền trong quỹ vẫn là của người đã nạp. Mỗi khi một đơn trả bằng quỹ, app lấy tiền từ phần còn lại của từng người <b>theo tỷ lệ</b>, và tính phần đó như người nạp đã trả hộ. Đơn thì vẫn chia đều cho cả nhóm.</p>
       <div class="formula">Minh còn 300.000 trong quỹ, Lan còn 100.000 (tỷ lệ 3 : 1)<br>Tân dùng quỹ đặt đơn 200.000 ₫ cho 3 người<br>→ lấy của Minh 150.000, của Lan 50.000 (đã trả hộ)<br>→ mỗi người chịu 66.667 ₫<br>→ Minh được nhận lại 83.333 · Lan nợ 16.667 · Tân nợ 66.666</div>
+      <h3>Trả lại quỹ</h3>
+      <p class="prose">Không dùng quỹ nữa hoặc trước khi xóa nhóm, trưởng nhóm vào trang Quỹ bấm <span class="btn">Trả lại quỹ cho thành viên</span>. App chia lại đúng phần tiền mỗi người đã nạp mà chưa dùng, quỹ về 0 ₫, mỗi người nhận thông báo số tiền được trả.</p>
       <p class="note good"><b>Vì sao làm vậy:</b> nếu một mình bạn nạp quỹ mà cả nhóm dùng, bạn đã trả tiền cho mọi người. Cách tính này đảm bảo người chưa góp phải trả lại phần của mình. Tiền nạp mà chưa ai dùng thì vẫn nằm trong quỹ, chưa tính vào công nợ.</p>
     </section>
 
@@ -345,6 +348,7 @@ details.faq p { color: var(--ink); }
         <div class="arrow" aria-hidden="true">→</div>
         <div class="node"><b>Bấm “Đã nhận”</b>Nợ được trừ, người trả nhận thông báo đã xác nhận.</div>
       </div>
+      <p class="note warn"><b>Không trả quá số nợ:</b> app chặn số tiền lớn hơn số đang nợ (và lớn hơn số người kia được nhận), để gõ dư một số 0 không làm đảo nợ. Nút “Nhắc trả” mỗi giờ dùng được một lần với mỗi người.</p>
       <p class="note tip"><b>Vì sao phải xác nhận:</b> nếu chỉ cần người nợ tự bấm là xong, ai cũng có thể xóa nợ mà chưa chuyển tiền. Trong lúc chờ xác nhận, số tiền đó không bị tính hai lần: phần “còn phải trả” đã trừ khoản đang chờ.</p>
     </section>
 
@@ -400,10 +404,14 @@ details.faq p { color: var(--ink); }
         <thead><tr><th>Tình huống</th><th>Công nợ xử lý thế nào</th></tr></thead>
         <tbody>
           <tr><td>Bạn mới vào nhóm</td><td>Chỉ chịu các đơn đặt <b>sau khi</b> vào. Không phải trả phần của các đơn cũ.</td></tr>
-          <tr><td>Một người rời nhóm hoặc bị xóa khỏi nhóm</td><td>Nợ cũ vẫn giữ, hiện “đã rời nhóm” trong Công nợ. Vẫn ghi nhận được khi họ trả. Các đơn sau đó không tính cho họ.</td></tr>
+          <tr><td>Một người rời nhóm hoặc bị xóa khỏi nhóm</td><td>Nợ cũ vẫn giữ, hiện “đã rời nhóm” trong Công nợ. Các đơn sau đó không tính cho họ. Người đó vẫn thấy mục <b>“Công nợ ở nhóm bạn đã rời”</b> trong tab Nhóm để trả hoặc nhận nốt.</td></tr>
+          <tr><td>Xóa thành viên</td><td>App tự <b>đổi mã mời</b>, người bị xóa không tự vào lại bằng mã cũ. Trưởng/phó nhóm cũng đổi mã được trong menu ⋮.</td></tr>
+          <tr><td>Trưởng nhóm muốn rời</td><td>Chuyển quyền trưởng nhóm cho người khác trước (⋮ cạnh tên thành viên), mình thành phó nhóm rồi rời được.</td></tr>
           <tr><td>Người đã rời vào lại</td><td>Nợ cũ giữ nguyên như trước, không bị tính lại từ đầu.</td></tr>
           <tr><td>Xóa tài khoản</td><td>Tên đổi thành “Người dùng đã xóa”, các khoản cũ vẫn còn để công nợ cả nhóm không sai.</td></tr>
-          <tr><td>Xóa nhóm (chỉ trưởng nhóm)</td><td>Phải dùng hết hoặc chia lại quỹ trước. Nên thanh toán hết công nợ trước khi xóa.</td></tr>
+          <tr><td>Xóa nhóm (chỉ trưởng nhóm)</td><td>Chỉ xóa được khi <b>không còn công nợ</b>, không còn khoản trả nợ chờ xác nhận và <b>quỹ đã trả lại</b> (trang Quỹ → “Trả lại quỹ cho thành viên”).</td></tr>
+          <tr><td>Xóa tài khoản</td><td>Phải thanh toán hết công nợ ở mọi nhóm trước.</td></tr>
+          <tr><td>Nhóm có ngày kết thúc đã qua</td><td>Không ghi khoản chi mới, không đặt đơn cho nhóm. Sửa thời gian hoạt động để dùng tiếp.</td></tr>
         </tbody>
       </table></div>
       <p class="note good"><b>Tóm lại:</b> rời nhóm không “trốn” được nợ, và người mới vào không phải gánh nợ của người cũ.</p>

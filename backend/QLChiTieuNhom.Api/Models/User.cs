@@ -29,6 +29,10 @@ public class User
     public string? OtpCode { get; set; }
     public string? OtpPurpose { get; set; }
     public DateTime? OtpExpiresAt { get; set; }
+    /// <summary>Số lần nhập sai OTP hiện tại; sai quá 5 lần thì mã bị hủy, phải gửi mã mới.</summary>
+    public int OtpAttempts { get; set; }
+    /// <summary>Tăng mỗi lần đổi / đặt lại mật khẩu: token cũ (mang số cũ) hết hiệu lực.</summary>
+    public int TokenVersion { get; set; }
     /// <summary>Email mới đang chờ xác nhận OTP (đổi email).</summary>
     public string? PendingEmail { get; set; }
     /// <summary>Ngân sách chi tiêu cá nhân mỗi tháng (0 = không đặt).</summary>

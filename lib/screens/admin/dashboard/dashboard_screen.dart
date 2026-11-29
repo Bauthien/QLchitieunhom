@@ -172,7 +172,7 @@ class DashboardScreenState extends State<DashboardScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Từ ${s.orders - (s.byStatus['Cancelled'] ?? 0) - (s.byStatus['Returned'] ?? 0)} đơn hàng hợp lệ',
+                'Từ ${s.byStatus['Completed'] ?? 0} đơn đã giao thành công (đơn đang xử lý chưa tính)',
                 style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12),
               ),
             ],

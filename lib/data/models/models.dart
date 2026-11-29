@@ -657,7 +657,8 @@ class FundTransaction {
   });
 
   /// Nạp và hoàn tiền làm tăng quỹ, trả đơn làm giảm quỹ.
-  bool get isIncome => type != 'Payment';
+  /// Tiền vào quỹ (nạp, hoàn đơn); trả đơn và trả lại quỹ là tiền ra.
+  bool get isIncome => type != 'Payment' && type != 'Withdraw';
   bool get isPending => status == 'Pending';
 
   factory FundTransaction.fromJson(Map<String, dynamic> j) => FundTransaction(
@@ -702,8 +703,10 @@ class GroupFund {
   final double sharePerMember;
   final List<FundMember> members;
   final Paged<FundTransaction> transactions;
+  final int ownerId;
 
   GroupFund({
+    this.ownerId = 0,
     required this.groupId,
     required this.groupName,
     required this.balance,
@@ -717,6 +720,7 @@ class GroupFund {
   factory GroupFund.fromJson(Map<String, dynamic> j) => GroupFund(
         groupId: j['groupId'],
         groupName: j['groupName'] ?? '',
+        ownerId: j['ownerId'] ?? 0,
         balance: _d(j['balance']),
         monthlyTarget: _d(j['monthlyTarget']),
         contributedThisMonth: _d(j['contributedThisMonth']),
@@ -1026,7 +1030,7 @@ class GroupStats {
   final String period;
   final double totalIncome;
   final double totalExpense;
-  final List<({String label, double income, double expense})> series;
+  final List<({String label, DateTime from, double income, double expense})> series;
   final List<MapEntry<String, double>> byCategory;
   final List<({int userId, String name, double paid})> byMember;
 
@@ -1043,7 +1047,7 @@ class GroupStats {
         period: j['period'],
         totalIncome: _d(j['totalIncome']),
         totalExpense: _d(j['totalExpense']),
-        series: (j['series'] as List).map((p) => (label: p['label'] as String, income: _d(p['income']), expense: _d(p['expense']))).toList(),
+        series: (j['series'] as List).map((p) => (label: p['label'] as String, from: _dt(p['from']), income: _d(p['income']), expense: _d(p['expense']))).toList(),
         byCategory: (j['byCategory'] as List).map((c) => MapEntry(c['category'] as String, _d(c['amount']))).toList(),
         byMember: (j['byMember'] as List).map((m) => (userId: m['userId'] as int, name: m['name'] as String, paid: _d(m['paid']))).toList(),
       );

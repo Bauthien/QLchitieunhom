@@ -16,7 +16,8 @@ namespace QLChiTieuNhom.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/auth")]
-public class AuthController(AppDbContext db, TokenService tokens, EmailService email, FirebaseTokenValidator firebase, FileStorageService files) : ControllerBase
+public class AuthController(AppDbContext db, TokenService tokens, EmailService email, FirebaseTokenValidator firebase, FileStorageService files,
+    GroupMoney money) : ControllerBase
 {
     private const string PurposeVerify = "verify";
     private const string PurposeReset = "reset";
@@ -45,7 +46,7 @@ public class AuthController(AppDbContext db, TokenService tokens, EmailService e
     {
         var user = await db.Users.FirstOrDefaultAsync(u => u.Email == req.Email.Trim().ToLower());
         if (user == null) return NotFound(new { message = "Không tìm thấy tài khoản" });
-        if (!CheckOtp(user, req.Otp, PurposeVerify)) return BadRequest(new { message = "Mã OTP không đúng hoặc đã hết hạn" });
+        if (!await CheckOtpAsync(user, req.Otp, PurposeVerify)) return BadRequest(new { message = OtpError(user) });
 
         user.IsEmailVerified = true;
         ClearOtp(user);
@@ -125,9 +126,10 @@ public class AuthController(AppDbContext db, TokenService tokens, EmailService e
     public async Task<IActionResult> ResetPassword(ResetPasswordRequest req)
     {
         var user = await db.Users.FirstOrDefaultAsync(u => u.Email == req.Email.Trim().ToLower());
-        if (user == null || !CheckOtp(user, req.Otp, PurposeReset))
-            return BadRequest(new { message = "Mã OTP không đúng hoặc đã hết hạn" });
+        if (user == null || !await CheckOtpAsync(user, req.Otp, PurposeReset))
+            return BadRequest(new { message = user == null ? "Mã OTP không đúng hoặc đã hết hạn" : OtpError(user) });
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.NewPassword);
+        user.TokenVersion++; // quên mật khẩu: đăng xuất mọi phiên cũ
         user.IsEmailVerified = true; // nhận được OTP qua email nghĩa là email hợp lệ
         ClearOtp(user);
         await db.SaveChangesAsync();
@@ -145,8 +147,10 @@ public class AuthController(AppDbContext db, TokenService tokens, EmailService e
             (req.CurrentPassword == null || !BCrypt.Net.BCrypt.Verify(req.CurrentPassword, user.PasswordHash)))
             return BadRequest(new { message = "Mật khẩu hiện tại không đúng" });
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.NewPassword);
+        user.TokenVersion++; // các máy khác đang đăng nhập bị đăng xuất
         await db.SaveChangesAsync();
-        return Ok(new { message = "Đổi mật khẩu thành công" });
+        // Máy đang dùng nhận token mới để không bị đăng xuất
+        return Ok(new { message = "Đổi mật khẩu thành công. Các thiết bị khác đã được đăng xuất", token = tokens.CreateToken(user) });
     }
 
     [Authorize]
@@ -198,7 +202,7 @@ public class AuthController(AppDbContext db, TokenService tokens, EmailService e
     {
         var user = await db.Users.FindAsync(User.GetUserId());
         if (user == null) return Unauthorized();
-        if (user.PendingEmail == null || !CheckOtp(user, req.Otp, "email")) return BadRequest(new { message = "Mã OTP không đúng hoặc đã hết hạn" });
+        if (user.PendingEmail == null || !await CheckOtpAsync(user, req.Otp, "email")) return BadRequest(new { message = OtpError(user) });
         if (await db.Users.AnyAsync(u => u.Email == user.PendingEmail && u.Id != user.Id))
             return Conflict(new { message = "Email này vừa được dùng cho tài khoản khác" });
         user.Email = user.PendingEmail;
@@ -226,7 +230,19 @@ public class AuthController(AppDbContext db, TokenService tokens, EmailService e
             return BadRequest(new { message = "Mật khẩu không đúng" });
         if ((req.Confirm ?? "").Trim().ToUpper() is not ("XÓA" or "XOA")) return BadRequest(new { message = "Hãy gõ chữ XÓA để xác nhận" });
         var owned = await db.Groups.Where(g => g.OwnerId == uid).Select(g => g.Name).ToListAsync();
-        if (owned.Count > 0) return BadRequest(new { message = $"Bạn đang là trưởng nhóm: {string.Join(", ", owned)}. Hãy xóa nhóm trước khi xóa tài khoản" });
+        if (owned.Count > 0) return BadRequest(new { message = $"Bạn đang là trưởng nhóm: {string.Join(", ", owned)}. Hãy chuyển quyền trưởng nhóm hoặc xóa nhóm trước khi xóa tài khoản" });
+        // Còn nợ / còn được nhận ở nhóm nào thì phải thanh toán xong, không thì khoản đó treo mãi
+        var groupIds = await db.GroupMemberPeriods.Where(p => p.UserId == uid).Select(p => p.GroupId).Distinct().ToListAsync();
+        var unsettled = new List<string>();
+        foreach (var gid in groupIds)
+        {
+            var (balances, _) = await money.DebtsAsync(gid);
+            var net = balances.FirstOrDefault(b => b.UserId == uid)?.Net ?? 0;
+            if (Math.Abs(net) >= 1)
+                unsettled.Add($"{await db.Groups.Where(g => g.Id == gid).Select(g => g.Name).FirstAsync()} ({(net > 0 ? "được nhận" : "còn nợ")} {OrderMoney.Money(Math.Abs(net))})");
+        }
+        if (unsettled.Count > 0)
+            return BadRequest(new { message = $"Bạn còn công nợ chưa thanh toán: {string.Join(", ", unsettled)}. Hãy thanh toán xong trước khi xóa tài khoản" });
 
         var hasHistory = await db.Orders.AnyAsync(o => o.UserId == uid) || await db.GroupFundTransactions.AnyAsync(t => t.UserId == uid)
                          || await db.GroupExpenses.AnyAsync(e => e.PaidById == uid) || await db.GroupExpenseShares.AnyAsync(s => s.UserId == uid)
@@ -277,10 +293,30 @@ public class AuthController(AppDbContext db, TokenService tokens, EmailService e
         user.OtpCode = otp;
         user.OtpPurpose = purpose;
         user.OtpExpiresAt = DateTime.Now.AddMinutes(10);
+        user.OtpAttempts = 0;
         await db.SaveChangesAsync();
         await email.SendOtpAsync(toEmail ?? user.Email, otp, purpose);
         return email.IsConfigured ? null : otp;
     }
+
+    private const int MaxOtpAttempts = 5;
+
+    /// <summary>Kiểm tra OTP; sai thì đếm, sai quá 5 lần thì hủy mã (chống dò mã 6 số).</summary>
+    private async Task<bool> CheckOtpAsync(User u, string otp, string purpose)
+    {
+        if (CheckOtp(u, otp, purpose)) return true;
+        if (u.OtpCode != null && u.OtpPurpose == purpose)
+        {
+            u.OtpAttempts++;
+            if (u.OtpAttempts >= MaxOtpAttempts) { u.OtpCode = null; u.OtpExpiresAt = null; }
+            await db.SaveChangesAsync();
+        }
+        return false;
+    }
+
+    private static string OtpError(User u) => u.OtpCode == null && u.OtpAttempts >= MaxOtpAttempts
+        ? $"Nhập sai quá {MaxOtpAttempts} lần, mã đã bị hủy. Hãy bấm gửi lại mã"
+        : $"Mã OTP không đúng hoặc đã hết hạn (còn {MaxOtpAttempts - u.OtpAttempts} lần thử)";
 
     private static bool CheckOtp(User u, string otp, string purpose) =>
         u.OtpCode == otp.Trim() && u.OtpPurpose == purpose && u.OtpExpiresAt > DateTime.Now;

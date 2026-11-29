@@ -126,8 +126,17 @@ public static class DbSeeder
                 order.IsPaid = true;
                 order.PaidAt = created.AddMinutes(5);
             }
+            if (order.Status == OrderStatus.Completed) order.CompletedAt = created.AddDays(1); // để doanh thu có ngày hoàn thành
             db.Orders.Add(order);
+            if (order.GroupId != null)
+                db.GroupActivities.Add(new GroupActivity { GroupId = group.Id, UserId = u.Id, Action = $"đã đặt đơn {order.Code}", CreatedAt = created });
         }
+        // Ba bạn cùng phòng đã là bạn bè (để thử "Thêm bạn vào nhóm", tìm bạn...) và nhật ký nhóm có sẵn vài dòng
+        foreach (var (a, b) in new[] { (tan, lan), (tan, minh), (lan, minh) })
+            db.Friendships.Add(new Friendship { RequesterId = a.Id, AddresseeId = b.Id, Status = FriendStatus.Accepted, CreatedAt = joined, RespondedAt = joined });
+        db.GroupActivities.Add(new GroupActivity { GroupId = group.Id, UserId = tan.Id, Action = "đã tạo nhóm", CreatedAt = joined });
+        db.GroupActivities.Add(new GroupActivity { GroupId = group.Id, UserId = lan.Id, Action = "đã tham gia nhóm bằng mã mời", CreatedAt = joined.AddMinutes(5) });
+        db.GroupActivities.Add(new GroupActivity { GroupId = group.Id, UserId = minh.Id, Action = "đã tham gia nhóm bằng mã mời", CreatedAt = joined.AddMinutes(9) });
         await db.SaveChangesAsync();
         await SchemaUpgrade.BackfillAsync(db); // lịch sử tham gia nhóm cho dữ liệu mẫu
 

@@ -26,6 +26,12 @@ public class OrdersController(AppDbContext db, PaymentQrService payment, FileSto
             return BadRequest(new { message = "Hãy chọn nhóm để thanh toán bằng quỹ nhóm" });
         if (req.GroupId.HasValue && !await db.GroupMembers.AnyAsync(m => m.GroupId == req.GroupId && m.UserId == uid))
             return BadRequest(new { message = "Bạn không thuộc nhóm này" });
+        if (req.GroupId.HasValue)
+        {
+            var end = await db.Groups.Where(g => g.Id == req.GroupId).Select(g => g.EndDate).FirstOrDefaultAsync();
+            if (end.HasValue && DateTime.Today > end.Value.Date)
+                return BadRequest(new { message = $"Nhóm đã kết thúc ngày {end.Value:dd/MM/yyyy}, không tính thêm đơn vào nhóm được. Hãy chọn nhóm khác hoặc chi tiêu cá nhân" });
+        }
 
         var cart = await db.CartItems.Include(c => c.Product).Where(c => c.UserId == uid).ToListAsync();
         if (cart.Count == 0) return BadRequest(new { message = "Giỏ hàng đang trống" });
@@ -167,6 +173,9 @@ public class OrdersController(AppDbContext db, PaymentQrService payment, FileSto
         if (string.IsNullOrWhiteSpace(req?.Reason)) return BadRequest(new { message = "Vui lòng chọn hoặc nhập lý do hủy đơn" });
 
         await using var tx = await db.Database.BeginTransactionAsync();
+        // Chuyển sang "Đã hủy" chỉ khi trạng thái chưa đổi: bấm hủy nhiều lần thì chỉ một lần hoàn kho, hoàn quỹ
+        if (!await OrderMoney.ClaimStatusAsync(db, order.Id, order.Status, OrderStatus.Cancelled))
+            return BadRequest(new { message = "Đơn hàng vừa được xử lý, vui lòng tải lại" });
         await RestoreStockAsync(db, order);
         await OrderMoney.RefundIfPaidAsync(db, order);
         order.Status = OrderStatus.Cancelled;
@@ -237,7 +246,9 @@ public class OrdersController(AppDbContext db, PaymentQrService payment, FileSto
     {
         var order = await db.Orders.FirstOrDefaultAsync(o => o.Id == id && o.UserId == User.GetUserId());
         if (order == null) return NotFound(new { message = "Không tìm thấy đơn hàng" });
-        if (order.Status == OrderStatus.Cancelled) return BadRequest(new { message = "Đơn hàng đã bị hủy" });
+        if (order.PaymentMethod is not (PaymentMethods.VietQr or PaymentMethods.VnPay))
+            return BadRequest(new { message = "Chỉ đơn chuyển khoản mới thanh toán online" });
+        if (order.Status != OrderStatus.Pending) return BadRequest(new { message = "Đơn hàng không còn chờ thanh toán" });
         if (!order.IsPaid)
         {
             order.IsPaid = true;
@@ -265,13 +276,14 @@ public class OrdersController(AppDbContext db, PaymentQrService payment, FileSto
         }
     }
 
-    /// <summary>Hoàn lại tồn kho khi đơn bị hủy.</summary>
+    /// <summary>Hoàn lại tồn kho khi đơn bị hủy / trả hàng (cộng thẳng trong câu lệnh, không mất số khi có người đặt cùng lúc).</summary>
     internal static async Task RestoreStockAsync(AppDbContext db, Order order)
     {
         foreach (var item in order.Items)
         {
-            var p = await db.Products.FindAsync(item.ProductId);
-            if (p != null) p.Stock += item.Quantity;
+            var qty = item.Quantity;
+            await db.Products.Where(p => p.Id == item.ProductId)
+                .ExecuteUpdateAsync(x => x.SetProperty(p => p.Stock, p => p.Stock + qty));
         }
     }
 }

@@ -78,6 +78,20 @@ class _GroupFundScreenState extends State<GroupFundScreen> {
     if (await GroupFundScreen.startTopUp(context, groupId: widget.groupId, suggested: remaining) && mounted) setState(_load);
   }
 
+  /// Trưởng nhóm trả lại toàn bộ quỹ còn lại cho người đã nạp (theo phần tiền của từng người còn trong quỹ).
+  Future<void> _returnFund(GroupFund f) async {
+    final ok = await confirmDialog(
+      context,
+      title: 'Trả lại quỹ cho thành viên',
+      message:
+          'Quỹ còn ${Fmt.money(f.balance)}. App trả lại cho từng người đúng phần tiền họ đã nạp mà chưa dùng, '
+          'quỹ về 0 ₫. Dùng khi không dùng quỹ nữa hoặc trước khi xóa nhóm.',
+      confirmText: 'Trả lại',
+    );
+    if (!ok || !mounted) return;
+    if (await runAction(context, () => _service.returnFund(widget.groupId), success: 'Đã trả lại tiền quỹ') && mounted) setState(_load);
+  }
+
   Future<void> _continuePending(FundTransaction t) async {
     final action = await showModalBottomSheet<String>(
       context: context,
@@ -134,6 +148,17 @@ class _GroupFundScreenState extends State<GroupFundScreen> {
                     target: f.monthlyTarget,
                     onTopUp: () => _topUp(f),
                   ),
+                  if (f.balance > 0 && f.ownerId == context.read<AuthProvider>().user?.id) ...[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: () => _returnFund(f),
+                        icon: const Icon(Icons.undo_rounded),
+                        label: const Text('Trả lại quỹ cho thành viên'),
+                      ),
+                    ),
+                  ],
                   SectionTitle('Đóng góp tháng ${DateTime.now().month}'),
                   Card(
                     child: Column(
@@ -237,6 +262,7 @@ class _GroupFundScreenState extends State<GroupFundScreen> {
     final (label, icon) = switch (t.type) {
       'TopUp' => ('Nạp quỹ', Icons.add_circle_rounded),
       'Payment' => ('Trả đơn hàng', Icons.shopping_bag_rounded),
+      'Withdraw' => ('Trả lại tiền quỹ', Icons.undo_rounded),
       _ => ('Hoàn tiền đơn hàng', Icons.currency_exchange_rounded),
     };
     final color = t.isPending ? AppColors.warning : (t.isIncome ? AppColors.success : AppColors.danger);

@@ -9,6 +9,8 @@ namespace QLChiTieuNhom.Api.Services;
 /// <summary>Tạo JWT cho người dùng sau khi đăng nhập.</summary>
 public class TokenService(IConfiguration config)
 {
+    public const string TokenVersionClaim = "tv";
+
     public string CreateToken(User user)
     {
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(config["Jwt:Key"]!));
@@ -18,6 +20,7 @@ public class TokenService(IConfiguration config)
             new Claim(ClaimTypes.Email, user.Email),
             new Claim(ClaimTypes.Name, user.FullName),
             new Claim(ClaimTypes.Role, user.Role),
+            new Claim(TokenVersionClaim, user.TokenVersion.ToString()),
         };
         var token = new JwtSecurityToken(
             issuer: config["Jwt:Issuer"],

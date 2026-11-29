@@ -36,6 +36,8 @@ CREATE TABLE [Users] (
     [OtpCode] nvarchar(10) NULL,
     [OtpPurpose] nvarchar(20) NULL,
     [OtpExpiresAt] datetime2 NULL,
+    [OtpAttempts] int NOT NULL DEFAULT 0,
+    [TokenVersion] int NOT NULL DEFAULT 0,
     [PendingEmail] nvarchar(150) NULL,
     [PersonalMonthlyBudget] decimal(18,0) NOT NULL,
     [PersonalBudgetAlert] nvarchar(30) NULL,
@@ -226,6 +228,7 @@ GO
 
 CREATE TABLE [Orders] (
     [Id] int NOT NULL IDENTITY,
+    [FormerGroupName] nvarchar(200) NULL,
     [Code] nvarchar(20) NOT NULL,
     [UserId] int NOT NULL,
     [GroupId] int NULL,

@@ -301,18 +301,10 @@ class _GroupExpensesScreenState extends State<GroupExpensesScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  children: [
-                    cell('Nhóm đã chi', s.totalExpense, AppColors.accent),
-                    cell('Nhóm đã thu', s.totalIncome, AppColors.success),
-                  ],
+                  children: [cell('Nhóm đã chi', s.totalExpense, AppColors.accent), cell('Nhóm đã thu', s.totalIncome, AppColors.success)],
                 ),
                 const Divider(height: 20),
-                Row(
-                  children: [
-                    cell('Bạn trả hộ', s.myPaid, AppColors.primaryDark),
-                    cell('Phần chi của bạn', s.myShare, AppColors.navy),
-                  ],
-                ),
+                Row(children: [cell('Bạn trả hộ', s.myPaid, AppColors.primaryDark), cell('Phần chi của bạn', s.myShare, AppColors.navy)]),
                 if (hasIncome) ...[
                   const SizedBox(height: 8),
                   Row(
@@ -325,7 +317,11 @@ class _GroupExpensesScreenState extends State<GroupExpensesScreen> {
                 if (s.count > 0 && (s.myPaid > 0 || s.myShare > 0 || hasIncome)) ...[
                   const SizedBox(height: 8),
                   Text(
-                    '${diff.abs() < 1 ? 'Tính riêng các khoản tháng này: bạn không nợ ai.' : diff > 0 ? 'Tính riêng các khoản tháng này: mọi người cần trả lại bạn ${Fmt.money(diff)}.' : 'Tính riêng các khoản tháng này: bạn cần trả ${Fmt.money(-diff)}.'}'
+                    '${diff.abs() < 1
+                        ? 'Tính riêng các khoản tháng này: bạn không nợ ai.'
+                        : diff > 0
+                        ? 'Tính riêng các khoản tháng này: mọi người cần trả lại bạn ${Fmt.money(diff)}.'
+                        : 'Tính riêng các khoản tháng này: bạn cần trả ${Fmt.money(-diff)}.'}'
                     '${s.myIncomeHeld > 0 ? ' Tiền thu bạn giữ là tiền chung, nên bị trừ vào phần của bạn.' : ''}'
                     ' Số cuối cùng (cả đơn hàng, quỹ, các tháng khác) xem ở Công nợ.',
                     style: TextStyle(fontSize: 13, color: diff < -1 ? AppColors.danger : AppColors.textSecondary),
@@ -485,7 +481,10 @@ class _ExpenseCard extends StatelessWidget {
     final how = '${_modeLabel[e.splitMode] ?? e.splitMode} ${e.shares.length} người';
     if (e.isIncome) {
       if (e.paidById == me) {
-        final give = e.shares.where((s) => s.userId != me && s.amount > 0).map((s) => '${_short(s.name)} ${Fmt.money(s.amount)}').join(', ');
+        final give = e.shares
+            .where((s) => s.userId != me && s.amount > 0)
+            .map((s) => '${_short(s.name)} ${Fmt.money(s.amount)}')
+            .join(', ');
         return 'Bạn đang giữ tiền, $how → bạn cần đưa ${give.isEmpty ? 'không ai' : give}.';
       }
       return '$payer đang giữ tiền, $how${mine != null ? ' → $payer cần đưa bạn ${Fmt.money(mine.amount)}' : ''}.';
@@ -503,7 +502,9 @@ class _ExpenseCard extends StatelessWidget {
     final e = expense;
     final color = e.isIncome ? AppColors.success : AppColors.accent;
     // Câu màu đỏ khi bạn là người phải đưa tiền: khoản chi người khác trả hộ, hoặc khoản thu bạn đang giữ
-    final owe = e.isIncome ? e.paidById == me && e.shares.any((s) => s.userId != me) : e.paidById != me && e.shares.any((s) => s.userId == me);
+    final owe = e.isIncome
+        ? e.paidById == me && e.shares.any((s) => s.userId != me)
+        : e.paidById != me && e.shares.any((s) => s.userId == me);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -626,7 +627,24 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
   final _selected = <int>{};
   int? _me;
   String _type = 'Expense';
-  String _category = 'Ăn uống';
+  String _category = 'Khác';
+  // Người dùng tự chọn danh mục rồi thì không tự đoán theo nội dung nữa
+  bool _categoryPicked = false;
+
+  /// Đoán danh mục theo nội dung vừa gõ (VD "tiền điện tháng 11" -> Điện nước).
+  static String? _guessCategory(String title) {
+    final t = title.toLowerCase();
+    bool has(List<String> words) => words.any(t.contains);
+    if (has(['điện', 'nước', 'dien', 'nuoc'])) return 'Điện nước';
+    if (has(['nhà', 'phòng', 'trọ', 'nha tro'])) return 'Tiền nhà';
+    if (has(['chợ', 'rau', 'thịt', 'cá', 'gạo', 'trứng', 'cho '])) return 'Thực phẩm';
+    if (has(['ăn', 'uống', 'cơm', 'bún', 'phở', 'trà sữa', 'cafe', 'cà phê', 'lẩu', 'nhậu'])) return 'Ăn uống';
+    if (has(['xe', 'xăng', 'grab', 'taxi', 'vé tàu', 'máy bay', 'gửi xe'])) return 'Đi lại';
+    if (has(['phim', 'chơi', 'karaoke', 'du lịch', 'game', 'sinh nhật'])) return 'Giải trí';
+    if (has(['sách', 'học', 'photo', 'in tài liệu', 'khóa học'])) return 'Học tập';
+    if (has(['mạng', 'wifi', 'internet', 'gas', 'rác', 'giặt', 'xà phòng', 'giấy vệ sinh'])) return 'Sinh hoạt';
+    return null;
+  }
   String _mode = 'Equal';
   late int _paidBy;
   DateTime _date = DateTime.now();
@@ -647,22 +665,34 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
     });
   }
 
+  /// Thành viên hiện tại, cộng người đã rời nhóm nhưng có trong khoản đang sửa (giữ nguyên phần của họ).
+  late final List<MemberRef> _members;
+
   @override
   void initState() {
     super.initState();
     _me = context.read<AuthProvider>().user?.id;
     final e = widget.expense;
-    for (final m in widget.members) {
+    _members = [
+      ...widget.members,
+      if (e != null)
+        for (final s in e.shares)
+          if (!widget.members.any((m) => m.id == s.userId)) (id: s.userId, name: '${s.name} (đã rời)'),
+      if (e != null && !widget.members.any((m) => m.id == e.paidById) && !e.shares.any((s) => s.userId == e.paidById))
+        (id: e.paidById, name: '${e.paidByName} (đã rời)'),
+    ];
+    for (final m in _members) {
       _values[m.id] = TextEditingController();
     }
     if (e == null) {
-      _paidBy = widget.members.any((m) => m.id == _me) ? _me! : widget.members.first.id;
-      _selected.addAll(widget.members.map((m) => m.id));
+      _paidBy = _members.any((m) => m.id == _me) ? _me! : _members.first.id;
+      _selected.addAll(_members.map((m) => m.id));
     } else {
       _type = e.type;
       _title.text = e.title;
       _amount.text = Fmt.money(e.amount).replaceAll(' ₫', '');
       _category = e.category;
+      _categoryPicked = true; // đang sửa khoản cũ: giữ danh mục đã chọn
       if (!_categories.contains(_category)) _category = 'Khác';
       _mode = e.splitMode;
       _paidBy = e.paidById;
@@ -683,8 +713,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
     super.dispose();
   }
 
-  String _nameOf(int id) =>
-      id == _me ? 'Bạn' : _short(widget.members.firstWhere((m) => m.id == id, orElse: () => (id: id, name: '?')).name);
+  String _nameOf(int id) => id == _me ? 'Bạn' : _short(_members.firstWhere((m) => m.id == id, orElse: () => (id: id, name: '?')).name);
 
   static String _num(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
   double get _total => Validators.parseNumber(_amount.text).toDouble();
@@ -694,7 +723,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
 
   /// Xem trước số tiền từng người chịu (giống cách server tính).
   Map<int, double> get _preview {
-    final ids = widget.members.map((m) => m.id).where(_selected.contains).toList();
+    final ids = _members.map((m) => m.id).where(_selected.contains).toList();
     if (ids.isEmpty || _total <= 0) return {};
     switch (_mode) {
       case 'Exact':
@@ -760,7 +789,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
         splitMode: _mode,
         note: _note.text.trim().isEmpty ? null : _note.text.trim(),
         shares: [
-          for (final m in widget.members)
+          for (final m in _members)
             if (_selected.contains(m.id)) (m.id, _mode == 'Equal' ? 1 : _valueOf(m.id)),
         ],
       );
@@ -896,7 +925,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
     final preview = _preview;
     final err = _total > 0 ? _splitError : null;
     final income = _type == 'Income';
-    final allSelected = _selected.length == widget.members.length;
+    final allSelected = _selected.length == _members.length;
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.expense == null ? 'Ghi khoản thu chi' : 'Sửa khoản thu chi'),
@@ -940,6 +969,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
                                 onPressed: () => setState(() {
                                   _title.text = q.$1;
                                   _category = q.$2;
+                                  _categoryPicked = true;
                                 }),
                               ),
                           ],
@@ -948,6 +978,10 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
                       ],
                       TextFormField(
                         controller: _title,
+                        onChanged: (v) {
+                          final guess = _guessCategory(v);
+                          if (!_categoryPicked && guess != null && guess != _category) setState(() => _category = guess);
+                        },
                         validator: (v) => Validators.required(v, 'nội dung'),
                         decoration: InputDecoration(
                           labelText: income ? 'Nội dung (VD: Bán ve chai)' : 'Nội dung (VD: Tiền điện tháng 11)',
@@ -970,7 +1004,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
                         spacing: 6,
                         runSpacing: 6,
                         children: [
-                          for (final m in widget.members)
+                          for (final m in _members)
                             ChoiceChip(
                               label: Text(m.id == _me ? 'Bạn' : m.name),
                               selected: _paidBy == m.id,
@@ -987,7 +1021,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
                               if (allSelected) {
                                 _selected.clear();
                               } else {
-                                _selected.addAll(widget.members.map((m) => m.id));
+                                _selected.addAll(_members.map((m) => m.id));
                               }
                             }),
                             child: Text(allSelected ? 'Bỏ chọn hết' : 'Cả nhóm'),
@@ -998,7 +1032,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
                         spacing: 6,
                         runSpacing: 6,
                         children: [
-                          for (final m in widget.members)
+                          for (final m in _members)
                             FilterChip(
                               label: Text(
                                 '${m.id == _me ? 'Bạn' : m.name}${preview.containsKey(m.id) ? ' · ${Fmt.money(preview[m.id]!)}' : ''}',
@@ -1050,7 +1084,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
                       _ => 'Đang chia đều cho những người được chọn ở trên.',
                     }, style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                     if (_mode != 'Equal')
-                      for (final m in widget.members)
+                      for (final m in _members)
                         if (_selected.contains(m.id))
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 4),
@@ -1109,7 +1143,10 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
                             isExpanded: true,
                             decoration: const InputDecoration(labelText: 'Danh mục', prefixIcon: Icon(Icons.category_outlined)),
                             items: [for (final c in _categories) DropdownMenuItem(value: c, child: Text(c))],
-                            onChanged: (v) => setState(() => _category = v!),
+                            onChanged: (v) => setState(() {
+                              _category = v!;
+                              _categoryPicked = true;
+                            }),
                           ),
                         ),
                         const SizedBox(width: 12),

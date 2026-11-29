@@ -114,6 +114,10 @@ class AdminOrderListScreenState extends State<AdminOrderListScreen> {
   Widget? _nextButton(Order o) {
     final next = _next[o.status];
     if (next == null) return null;
+    // Đơn chuyển khoản chưa thanh toán thì chưa xác nhận được (server cũng chặn)
+    if (next == 'Confirmed' && !o.isPaid && (o.paymentMethod == 'VIETQR' || o.paymentMethod == 'VNPAY')) {
+      return const Pill(text: 'Chờ khách chuyển khoản', color: AppColors.warning, icon: Icons.hourglass_top_rounded);
+    }
     final info = OrderStatusInfo.of(next);
     return FilledButton.tonalIcon(
       onPressed: () async {

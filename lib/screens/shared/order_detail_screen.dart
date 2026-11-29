@@ -508,7 +508,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         'Confirmed': ['Shipping'],
         'Shipping': ['Completed'],
       };
-      final options = next[o.status] ?? [];
+      final waitingPayment = !o.isPaid && (o.paymentMethod == 'VIETQR' || o.paymentMethod == 'VNPAY');
+      // Đơn chuyển khoản chưa thanh toán: chỉ hủy được, chưa xác nhận được
+      final options = (next[o.status] ?? []).where((s) => !(s == 'Confirmed' && waitingPayment)).toList();
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

@@ -410,12 +410,39 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     }
   }
 
+  /// Đổi mã mời: mã cũ hết hiệu lực (người đã bị xóa không tự vào lại được).
+  Future<void> _renewCode(GroupDetail g) async {
+    final ok = await confirmDialog(
+      context,
+      title: 'Đổi mã mời',
+      message: 'Mã ${g.inviteCode} sẽ không dùng được nữa. Ai muốn vào nhóm phải dùng mã mới. Khi xóa thành viên, app cũng tự đổi mã.',
+      confirmText: 'Đổi mã',
+    );
+    if (!ok || !mounted) return;
+    if (await runAction(context, () => _service.renewInviteCode(g.id), success: 'Đã đổi mã mời') && mounted) setState(_load);
+  }
+
+  /// Chuyển quyền trưởng nhóm cho thành viên khác; mình thành phó nhóm.
+  Future<void> _transferOwner(GroupDetail g, GroupMemberStat m) async {
+    final ok = await confirmDialog(
+      context,
+      title: 'Chuyển trưởng nhóm',
+      message: '${m.name} sẽ là trưởng nhóm (xóa nhóm, chọn phó nhóm, trả lại quỹ). Bạn sẽ thành phó nhóm và có thể rời nhóm.',
+      confirmText: 'Chuyển quyền',
+    );
+    if (!ok || !mounted) return;
+    if (await runAction(context, () => _service.transferOwner(g.id, m.userId), success: 'Đã chuyển quyền trưởng nhóm') && mounted) {
+      setState(_load);
+    }
+  }
+
   Future<void> _leaveOrDelete(GroupDetail g) async {
     final ok = await confirmDialog(
       context,
       title: g.isOwner ? 'Xóa nhóm' : 'Rời nhóm',
       message: g.isOwner
-          ? 'Xóa nhóm "${g.name}"? Các đơn hàng vẫn được giữ nhưng không còn thuộc nhóm.'
+          ? 'Xóa nhóm "${g.name}"? Các đơn hàng vẫn được giữ nhưng không còn thuộc nhóm. '
+                'Nhóm phải hết công nợ và quỹ đã trả lại. Muốn rời nhóm mà không xóa thì chuyển quyền trưởng nhóm trước.'
           : 'Bạn có chắc muốn rời nhóm "${g.name}"? Công nợ cũ của bạn vẫn được giữ, vào lại nhóm sẽ tính tiếp đúng như cũ.',
       confirmText: g.isOwner ? 'Xóa nhóm' : 'Rời nhóm',
       danger: true,
@@ -458,6 +485,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                     'friends' => _addFriends(g),
                     'avatar' => _changeAvatar(g),
                     'catbudget' => _editCategoryBudgets(g),
+                    'code' => _renewCode(g),
                     'activity' => _open(GroupActivityScreen(groupId: g.id)),
                     'excel' || 'pdf' => _export(v),
                     _ => _leaveOrDelete(g),
@@ -479,6 +507,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                         item('edit', Icons.edit_rounded, 'Sửa nhóm, ngân sách, thời gian'),
                         item('catbudget', Icons.donut_small_rounded, 'Ngân sách theo danh mục'),
                         item('avatar', Icons.image_outlined, 'Đổi ảnh nhóm'),
+                        item('code', Icons.key_rounded, 'Đổi mã mời'),
                       ],
                       item('activity', Icons.history_rounded, 'Nhật ký nhóm'),
                       item('excel', Icons.table_view_rounded, 'Xuất Excel tháng ${_month.month}'),
@@ -1272,9 +1301,14 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
           ),
           if ((g.isOwner && !m.isOwner) || canRemove)
             PopupMenuButton<String>(
-              onSelected: (v) => v == 'co' ? _toggleCoAdmin(g, m) : _removeMember(g, m),
+              onSelected: (v) => switch (v) {
+                'co' => _toggleCoAdmin(g, m),
+                'owner' => _transferOwner(g, m),
+                _ => _removeMember(g, m),
+              },
               itemBuilder: (_) => [
                 if (g.isOwner && !m.isOwner) PopupMenuItem(value: 'co', child: Text(m.isCoAdmin ? 'Bỏ phó nhóm' : 'Chọn làm phó nhóm')),
+                if (g.isOwner && !m.isOwner) const PopupMenuItem(value: 'owner', child: Text('Chuyển trưởng nhóm cho người này')),
                 if (canRemove)
                   const PopupMenuItem(
                     value: 'rm',

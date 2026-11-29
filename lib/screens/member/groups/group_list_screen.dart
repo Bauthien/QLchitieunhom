@@ -7,6 +7,7 @@ import '../../../data/models/models.dart';
 import '../../../data/services/group_service.dart';
 import '../../../widgets/app_image.dart';
 import '../../../widgets/common.dart';
+import 'group_debts_screen.dart';
 import 'group_detail_screen.dart';
 
 /// [MEMBER] Danh sách nhóm chi tiêu: tạo nhóm, tham gia bằng mã mời.
@@ -20,14 +21,62 @@ class GroupListScreen extends StatefulWidget {
 class GroupListScreenState extends State<GroupListScreen> {
   final _service = GroupService();
   late Future<List<GroupSummary>> _future;
+  // Nhóm đã rời nhưng còn công nợ: vẫn vào trả / nhận nốt được
+  late Future<List<({int id, String name, double net, int pending})>> _former;
 
   @override
   void initState() {
     super.initState();
     _future = _service.myGroups();
+    _former = _service.formerGroups();
   }
 
-  void reload() => setState(() => _future = _service.myGroups());
+  void reload() => setState(() {
+    _future = _service.myGroups();
+    _former = _service.formerGroups();
+  });
+
+  /// Thẻ "Công nợ ở nhóm đã rời": bấm để mở trang Công nợ của nhóm đó.
+  Widget _formerCard() => FutureBuilder(
+    future: _former,
+    builder: (context, snap) {
+      final list = snap.data ?? [];
+      if (list.isEmpty) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                child: Text(
+                  'Công nợ ở nhóm bạn đã rời',
+                  style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy),
+                ),
+              ),
+              for (final f in list)
+                ListTile(
+                  leading: Icon(Icons.swap_horiz_rounded, color: f.net < 0 ? AppColors.danger : AppColors.success),
+                  title: Text(f.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text(
+                    [
+                      if (f.net.abs() >= 1) f.net > 0 ? 'Bạn được nhận lại ${Fmt.money(f.net)}' : 'Bạn còn nợ ${Fmt.money(-f.net)}',
+                      if (f.pending > 0) '${f.pending} khoản đang chờ xác nhận',
+                    ].join(' · '),
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () async {
+                    await Navigator.push(context, MaterialPageRoute(builder: (_) => GroupDebtsScreen(groupId: f.id)));
+                    reload();
+                  },
+                ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 
   Future<void> _open(GroupSummary g) async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => GroupDetailScreen(groupId: g.id)));
@@ -151,7 +200,7 @@ class GroupListScreenState extends State<GroupListScreen> {
           if (!snap.hasData) return const LoadingView();
           final groups = snap.data!;
           if (groups.isEmpty) {
-            return EmptyView(
+            final empty = EmptyView(
               icon: Icons.groups_outlined,
               title: 'Bạn chưa có nhóm nào',
               message: 'Tạo nhóm để mua chung và theo dõi chi tiêu cùng bạn bè, hoặc tham gia bằng mã mời.',
@@ -163,16 +212,18 @@ class GroupListScreenState extends State<GroupListScreen> {
                 ],
               ),
             );
+            return ListView(padding: const EdgeInsets.all(16), children: [_formerCard(), empty]);
           }
           return RefreshIndicator(
             onRefresh: () async => reload(),
             child: ResponsiveCenter(
               maxWidth: 900,
-              child: ListView.separated(
+              child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
-                itemCount: groups.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 12),
-                itemBuilder: (_, i) => _GroupCard(group: groups[i], onTap: () => _open(groups[i])),
+                children: [
+                  _formerCard(),
+                  for (final g in groups) ...[_GroupCard(group: g, onTap: () => _open(g)), const SizedBox(height: 12)],
+                ],
               ),
             ),
           );
