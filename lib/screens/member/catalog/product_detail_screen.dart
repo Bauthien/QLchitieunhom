@@ -104,17 +104,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       const SizedBox(height: 10),
       Text.rich(TextSpan(children: [
         TextSpan(text: Fmt.money(p.price), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.accent)),
-        TextSpan(text: '  / ${p.unit}', style: const TextStyle(color: AppColors.textSecondary)),
+        TextSpan(text: '  / ${p.unit}', style: TextStyle(color: AppColors.textSecondary)),
       ])),
       const SizedBox(height: 10),
       p.inStock
           ? Pill(text: 'Còn hàng: ${p.stock} ${p.unit}', color: AppColors.success, icon: Icons.inventory_2_rounded)
           : const Pill(text: 'Hết hàng', color: AppColors.danger, icon: Icons.remove_shopping_cart_rounded),
       const SizedBox(height: 18),
-      const Text('Mô tả', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.navy)),
+      Text('Mô tả', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.navy)),
       const SizedBox(height: 6),
       Text(p.description?.isNotEmpty == true ? p.description! : 'Chưa có mô tả.',
-          style: const TextStyle(color: AppColors.textSecondary, height: 1.5)),
+          style: TextStyle(color: AppColors.textSecondary, height: 1.5)),
       const SizedBox(height: 20),
       if (p.inStock) ...[
         Row(children: [
@@ -155,7 +155,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       builder: (context, snap) {
         if (!snap.hasData) return const SizedBox(height: 120, child: LoadingView());
         final data = snap.data!;
-        if (data.items.isEmpty) return const Text('Không có sản phẩm liên quan', style: TextStyle(color: AppColors.textSecondary));
+        if (data.items.isEmpty) return Text('Không có sản phẩm liên quan', style: TextStyle(color: AppColors.textSecondary));
         return Column(children: [
           ProductGrid(
             products: data.items,

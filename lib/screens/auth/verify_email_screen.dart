@@ -92,7 +92,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
         PrimaryButton(label: 'Xác nhận', icon: Icons.verified_rounded, loading: _loading, onPressed: _verify),
         const SizedBox(height: 12),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          const Text('Không nhận được mã?', style: TextStyle(color: AppColors.textSecondary)),
+          Text('Không nhận được mã?', style: TextStyle(color: AppColors.textSecondary)),
           TextButton(
             onPressed: _cooldown > 0 ? null : _resend,
             child: Text(_cooldown > 0 ? 'Gửi lại sau ${_cooldown}s' : 'Gửi lại mã'),
@@ -118,7 +118,7 @@ class OtpInput extends StatelessWidget {
       textAlign: TextAlign.center,
       maxLength: 6,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-      style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: 14, color: AppColors.navy),
+      style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: 14, color: AppColors.navy),
       decoration: const InputDecoration(counterText: '', hintText: '------'),
       onChanged: (v) {
         if (v.length == 6) onCompleted?.call(v);

@@ -14,7 +14,7 @@ public class EmailService(IConfiguration config, ILogger<EmailService> logger)
 
     public async Task SendOtpAsync(string toEmail, string otp, string purpose)
     {
-        var title = purpose == "reset" ? "Đặt lại mật khẩu" : "Xác thực tài khoản";
+        var title = purpose switch { "reset" => "Đặt lại mật khẩu", "email" => "Xác nhận email mới", _ => "Xác thực tài khoản" };
         if (!IsConfigured)
         {
             logger.LogWarning("\n========== [DEMO EMAIL] ==========\n Tới: {Email}\n {Title}: mã OTP = {Otp}\n==================================", toEmail, title, otp);

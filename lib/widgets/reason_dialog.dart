@@ -62,7 +62,7 @@ class _ReasonDialogState extends State<_ReasonDialog> {
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (widget.message != null) ...[
-              Text(widget.message!, style: const TextStyle(color: AppColors.textSecondary)),
+              Text(widget.message!, style: TextStyle(color: AppColors.textSecondary)),
               const SizedBox(height: 8),
             ],
             RadioGroup<String>(

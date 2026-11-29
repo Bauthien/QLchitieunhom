@@ -40,6 +40,8 @@ class RealtimeEvent {
   bool get isOrder => type == 'order';
   bool get isGroup => type == 'group';
   bool get isFriend => type == 'friend';
+  /// Có thông báo mới cho chuông (tiêu đề ở [name]).
+  bool get isNotification => type == 'notification';
 
   /// Tin này có làm thay đổi dữ liệu của nhóm [id] không (đơn của nhóm hoặc chính nhóm).
   bool touchesGroup(int id) => groupId == id;
@@ -78,6 +80,7 @@ class RealtimeService {
     conn.on('orderChanged', (args) => _emit('order', args));
     conn.on('groupChanged', (args) => _emit('group', args));
     conn.on('friendChanged', (args) => _emit('friend', args));
+    conn.on('notification', (args) => _emit('notification', args));
     conn.onreconnecting(({error}) => connected.value = false);
     conn.onreconnected(({connectionId}) => connected.value = true);
     // Hết số lần tự kết nối lại (server tắt lâu): 15 giây thử lại một lần
@@ -134,7 +137,7 @@ class RealtimeService {
     final m = (args != null && args.isNotEmpty && args.first is Map) ? Map<String, dynamic>.from(args.first as Map) : <String, dynamic>{};
     _events.add(RealtimeEvent(
       type: type,
-      action: m['action'] as String? ?? '',
+      action: (m['action'] ?? m['type']) as String? ?? '', // thông báo: action = loại (budget, expense...)
       orderId: m['orderId'] as int?,
       orderCode: m['code'] as String?,
       userId: m['userId'] as int?,
@@ -142,7 +145,7 @@ class RealtimeService {
       status: m['status'] as String?,
       fromUserId: m['fromUserId'] as int?,
       toUserId: m['toUserId'] as int?,
-      name: (m['fromName'] ?? m['groupName']) as String?,
+      name: (m['fromName'] ?? m['groupName'] ?? m['title']) as String?,
       byName: m['byName'] as String?,
     ));
   }

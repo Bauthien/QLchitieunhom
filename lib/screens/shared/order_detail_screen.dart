@@ -246,7 +246,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Icon(icon, size: 20, color: AppColors.textSecondary),
             const SizedBox(width: 10),
-            SizedBox(width: 110, child: Text(label, style: const TextStyle(color: AppColors.textSecondary))),
+            SizedBox(width: 110, child: Text(label, style: TextStyle(color: AppColors.textSecondary))),
             Expanded(child: value),
           ]),
         );
@@ -256,7 +256,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Thông tin nhận hàng', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
+          Text('Thông tin nhận hàng', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
           const SizedBox(height: 8),
           if (widget.isAdmin) row(Icons.account_circle_outlined, 'Khách hàng', v('${o.userName} (${o.userEmail})')),
           row(Icons.person_outline, 'Người nhận', v(o.receiverName)),
@@ -283,7 +283,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Sản phẩm (${o.itemCount})', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
+          Text('Sản phẩm (${o.itemCount})', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
           const SizedBox(height: 8),
           for (final i in o.items)
             Padding(
@@ -295,7 +295,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(i.productName, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
                     const SizedBox(height: 2),
-                    Text('${Fmt.money(i.unitPrice)} × ${i.quantity}', style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                    Text('${Fmt.money(i.unitPrice)} × ${i.quantity}', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
                   ]),
                 ),
                 Text(Fmt.money(i.lineTotal), style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -318,7 +318,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     Widget line(String label, Widget value) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 5),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(width: 120, child: Text(label, style: const TextStyle(color: AppColors.textSecondary))),
+            SizedBox(width: 120, child: Text(label, style: TextStyle(color: AppColors.textSecondary))),
             Expanded(child: value),
           ]),
         );
@@ -331,14 +331,14 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (o.cancelReason != null) ...[
-            const Text('Thông tin hủy đơn', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
+            Text('Thông tin hủy đơn', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
             const SizedBox(height: 6),
             line('Người hủy', v(o.cancelledBy == 'Admin' ? 'Shop (Admin)' : 'Khách hàng')),
             line('Lý do', v(o.cancelReason!)),
           ],
           if (o.returnStatus != null) ...[
             if (o.cancelReason != null) const Divider(height: 24),
-            const Text('Yêu cầu trả hàng', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
+            Text('Yêu cầu trả hàng', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
             const SizedBox(height: 6),
             line('Trạng thái', pill(AfterSaleInfo.returnStatus(o.returnStatus!), Icons.assignment_return_rounded)),
             if (o.returnRequestedAt != null) line('Gửi lúc', v(Fmt.dateTime(o.returnRequestedAt!))),
@@ -360,7 +360,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           ],
           if (o.refundStatus != null) ...[
             const Divider(height: 24),
-            const Text('Hoàn tiền', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
+            Text('Hoàn tiền', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
             const SizedBox(height: 6),
             line('Số tiền', Text(Fmt.money(o.refundAmount ?? o.totalAmount), style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.accent))),
             line('Hoàn về', v(o.paymentMethod == 'FUND' ? 'Quỹ nhóm ${o.groupName ?? ''}' : 'Tài khoản / tiền mặt của khách')),
@@ -399,7 +399,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                const Text('Khách yêu cầu trả hàng', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
+                Text('Khách yêu cầu trả hàng', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
                 const SizedBox(height: 12),
                 Wrap(spacing: 10, runSpacing: 10, children: [
                   FilledButton.icon(
@@ -430,7 +430,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                const Text('Cập nhật trạng thái', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
+                Text('Cập nhật trạng thái', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
                 const SizedBox(height: 12),
                 Wrap(spacing: 10, runSpacing: 10, children: [
                   for (final s in options)
@@ -450,7 +450,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 ]),
                 if (o.status == 'Confirmed') ...[
                   const SizedBox(height: 10),
-                  const Text('Đơn đã xác nhận thì chỉ khách hàng được hủy (kèm lý do).',
+                  Text('Đơn đã xác nhận thì chỉ khách hàng được hủy (kèm lý do).',
                       style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
                 ],
               ]),

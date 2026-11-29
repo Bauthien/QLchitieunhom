@@ -178,7 +178,7 @@ class OrderCard extends StatelessWidget {
             Row(children: [
               const Icon(Icons.receipt_rounded, color: AppColors.primary, size: 20),
               const SizedBox(width: 6),
-              Expanded(child: Text(o.code, style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy))),
+              Expanded(child: Text(o.code, style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy))),
               StatusChip(o.status),
             ]),
             const SizedBox(height: 8),
@@ -189,7 +189,7 @@ class OrderCard extends StatelessWidget {
               ),
             if (o.items.isNotEmpty)
               Text(o.items.map((i) => '${i.productName} ×${i.quantity}').join(', '),
-                  maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.textSecondary)),
+                  maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.textSecondary)),
             const SizedBox(height: 10),
             Row(children: [
               Icon(pm.icon, size: 16, color: AppColors.textSecondary),
@@ -198,16 +198,16 @@ class OrderCard extends StatelessWidget {
                   style: TextStyle(fontSize: 12, color: o.isPaid ? AppColors.success : AppColors.warning, fontWeight: FontWeight.w600)),
               if (o.groupName != null) ...[
                 const SizedBox(width: 10),
-                const Icon(Icons.groups_rounded, size: 16, color: AppColors.textSecondary),
+                Icon(Icons.groups_rounded, size: 16, color: AppColors.textSecondary),
                 const SizedBox(width: 4),
-                Flexible(child: Text(o.groupName!, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary))),
+                Flexible(child: Text(o.groupName!, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: AppColors.textSecondary))),
               ],
               const Spacer(),
               Text(Fmt.money(o.totalAmount), style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.accent, fontSize: 16)),
             ]),
             const SizedBox(height: 4),
             Row(children: [
-              Text(Fmt.dateTime(o.createdAt), style: const TextStyle(fontSize: 12, color: AppColors.textHint)),
+              Text(Fmt.dateTime(o.createdAt), style: TextStyle(fontSize: 12, color: AppColors.textHint)),
               const Spacer(),
               if (o.returnStatus == 'Requested')
                 const Pill(text: 'Yêu cầu trả hàng', color: AppColors.warning, icon: Icons.assignment_return_rounded)

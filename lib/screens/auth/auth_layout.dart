@@ -28,7 +28,7 @@ class AuthLayout extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Text(title, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: AppColors.navy)),
         const SizedBox(height: 6),
-        Text(subtitle, style: const TextStyle(color: AppColors.textSecondary)),
+        Text(subtitle, style: TextStyle(color: AppColors.textSecondary)),
         const SizedBox(height: 24),
         child,
       ]),

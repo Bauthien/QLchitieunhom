@@ -1,0 +1,505 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+
+import '../../../core/network/realtime_service.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/formatters.dart';
+import '../../../core/utils/validators.dart';
+import '../../../data/models/models.dart';
+import '../../../data/services/group_service.dart';
+import '../../../providers/auth_provider.dart';
+import '../../../widgets/common.dart';
+import '../../../widgets/pagination_bar.dart';
+
+/// Thành viên dùng trong form chia tiền.
+typedef MemberRef = ({int id, String name});
+
+/// [MEMBER] Thu chi nhóm tự ghi (ngoài đơn mua trong app): tiền điện, tiền chợ, vé xe, tiền bán ve chai...
+class GroupExpensesScreen extends StatefulWidget {
+  final int groupId;
+  final List<MemberRef> members;
+  /// Trưởng / phó nhóm: được sửa, xóa khoản của người khác.
+  final bool canManage;
+  const GroupExpensesScreen({super.key, required this.groupId, required this.members, this.canManage = false});
+
+  @override
+  State<GroupExpensesScreen> createState() => _GroupExpensesScreenState();
+}
+
+class _GroupExpensesScreenState extends State<GroupExpensesScreen> {
+  final _service = GroupService();
+  late Future<Paged<GroupExpense>> _future;
+  DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
+  int _page = 1;
+  StreamSubscription<RealtimeEvent>? _realtime;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    _realtime = RealtimeService.instance.events.where((e) => e.isGroup && e.groupId == widget.groupId).listen((_) {
+      if (mounted) setState(_load);
+    });
+  }
+
+  @override
+  void dispose() {
+    _realtime?.cancel();
+    super.dispose();
+  }
+
+  void _load() => _future = _service.expenses(widget.groupId, month: _month.month, year: _month.year, page: _page);
+
+  Future<void> _openForm([GroupExpense? e]) async {
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => ExpenseFormScreen(groupId: widget.groupId, members: widget.members, expense: e)),
+    );
+    if (saved == true && mounted) setState(_load);
+  }
+
+  Future<void> _delete(GroupExpense e) async {
+    final ok = await confirmDialog(context, title: 'Xóa khoản', message: 'Xóa "${e.title}" ${Fmt.money(e.amount)}?', confirmText: 'Xóa', danger: true);
+    if (!ok || !mounted) return;
+    if (await runAction(context, () => _service.deleteExpense(widget.groupId, e.id), success: 'Đã xóa') && mounted) setState(_load);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final me = context.read<AuthProvider>().user?.id;
+    final now = DateTime.now();
+    final isCurrent = _month.year == now.year && _month.month == now.month;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Thu chi của nhóm')),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _openForm(),
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Ghi khoản mới'),
+      ),
+      body: ResponsiveCenter(
+        maxWidth: 860,
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Row(children: [
+              IconButton.outlined(
+                  onPressed: () => setState(() {
+                        _month = DateTime(_month.year, _month.month - 1);
+                        _page = 1;
+                        _load();
+                      }),
+                  icon: const Icon(Icons.chevron_left_rounded)),
+              Expanded(
+                child: Text('Tháng ${_month.month}/${_month.year}',
+                    textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
+              ),
+              IconButton.outlined(
+                  onPressed: isCurrent
+                      ? null
+                      : () => setState(() {
+                            _month = DateTime(_month.year, _month.month + 1);
+                            _page = 1;
+                            _load();
+                          }),
+                  icon: const Icon(Icons.chevron_right_rounded)),
+            ]),
+          ),
+          Expanded(
+            child: FutureBuilder<Paged<GroupExpense>>(
+              future: _future,
+              builder: (context, snap) {
+                if (snap.hasError) return ErrorView(error: snap.error!, onRetry: () => setState(_load));
+                if (!snap.hasData) return const LoadingView();
+                final data = snap.data!;
+                if (data.items.isEmpty) {
+                  return const EmptyView(
+                    icon: Icons.receipt_long_outlined,
+                    title: 'Chưa có khoản nào trong tháng',
+                    message: 'Ghi các khoản trả hộ cả nhóm (tiền điện, tiền chợ...) để app tự chia và tính ai nợ ai.',
+                  );
+                }
+                return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 96), children: [
+                  for (final e in data.items) ...[
+                    _ExpenseCard(
+                      expense: e,
+                      me: me,
+                      canEdit: widget.canManage || e.createdById == me || e.paidById == me,
+                      onEdit: () => _openForm(e),
+                      onDelete: () => _delete(e),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  PaginationBar(
+                    page: data.page,
+                    totalPages: data.totalPages,
+                    totalItems: data.totalItems,
+                    onPageChanged: (p) => setState(() {
+                      _page = p;
+                      _load();
+                    }),
+                  ),
+                ]);
+              },
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _ExpenseCard extends StatelessWidget {
+  final GroupExpense expense;
+  final int? me;
+  final bool canEdit;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+  const _ExpenseCard({required this.expense, required this.me, required this.canEdit, required this.onEdit, required this.onDelete});
+
+  static const _modeLabel = {'Equal': 'Chia đều', 'Exact': 'Theo số tiền', 'Percent': 'Theo %', 'Shares': 'Theo phần'};
+
+  @override
+  Widget build(BuildContext context) {
+    final e = expense;
+    final color = e.isIncome ? AppColors.success : AppColors.accent;
+    final mine = e.shares.where((s) => s.userId == me).firstOrNull;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            CircleAvatar(
+              backgroundColor: color.withValues(alpha: 0.12),
+              child: Icon(e.isIncome ? Icons.south_west_rounded : Icons.north_east_rounded, color: color),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(e.title, style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy)),
+                Text('${e.category} · ${Fmt.date(e.date)} · ${e.isIncome ? 'Giữ tiền' : 'Trả'}: ${e.paidByName}',
+                    style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+              ]),
+            ),
+            Text('${e.isIncome ? '+' : ''}${Fmt.money(e.amount)}', style: TextStyle(fontWeight: FontWeight.w800, color: color, fontSize: 16)),
+            if (canEdit)
+              PopupMenuButton<String>(
+                onSelected: (v) => v == 'edit' ? onEdit() : onDelete(),
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'edit', child: Text('Sửa')),
+                  PopupMenuItem(value: 'delete', child: Text('Xóa', style: TextStyle(color: AppColors.danger))),
+                ],
+              ),
+          ]),
+          const SizedBox(height: 10),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            Pill(text: _modeLabel[e.splitMode] ?? e.splitMode, color: AppColors.primaryDark, icon: Icons.call_split_rounded),
+            for (final s in e.shares)
+              Pill(text: '${s.name.split(' ').last}: ${Fmt.money(s.amount)}', color: s.userId == me ? AppColors.accent : AppColors.textSecondary),
+          ]),
+          if (mine != null && !e.isIncome && e.paidById != me) ...[
+            const SizedBox(height: 8),
+            Text('Bạn chịu ${Fmt.money(mine.amount)}, ${e.paidByName} đã trả hộ',
+                style: const TextStyle(fontSize: 12, color: AppColors.danger, fontWeight: FontWeight.w600)),
+          ],
+          if (e.note != null) ...[const SizedBox(height: 6), Text(e.note!, style: TextStyle(fontSize: 12, color: AppColors.textSecondary))],
+        ]),
+      ),
+    );
+  }
+}
+
+/// Form ghi / sửa khoản thu chi, chọn người trả, người cùng chịu và cách chia.
+class ExpenseFormScreen extends StatefulWidget {
+  final int groupId;
+  final List<MemberRef> members;
+  final GroupExpense? expense;
+  const ExpenseFormScreen({super.key, required this.groupId, required this.members, this.expense});
+
+  @override
+  State<ExpenseFormScreen> createState() => _ExpenseFormScreenState();
+}
+
+class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
+  static const _categories = ['Ăn uống', 'Thực phẩm', 'Điện nước', 'Tiền nhà', 'Đi lại', 'Giải trí', 'Học tập', 'Sinh hoạt', 'Khác'];
+  static const _modes = [('Equal', 'Chia đều'), ('Exact', 'Số tiền'), ('Percent', 'Phần trăm'), ('Shares', 'Theo phần')];
+
+  final _form = GlobalKey<FormState>();
+  final _title = TextEditingController();
+  final _amount = TextEditingController();
+  final _note = TextEditingController();
+  final _values = <int, TextEditingController>{};
+  final _selected = <int>{};
+  String _type = 'Expense';
+  String _category = 'Ăn uống';
+  String _mode = 'Equal';
+  late int _paidBy;
+  DateTime _date = DateTime.now();
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final me = context.read<AuthProvider>().user?.id;
+    final e = widget.expense;
+    for (final m in widget.members) {
+      _values[m.id] = TextEditingController();
+    }
+    if (e == null) {
+      _paidBy = widget.members.any((m) => m.id == me) ? me! : widget.members.first.id;
+      _selected.addAll(widget.members.map((m) => m.id));
+    } else {
+      _type = e.type;
+      _title.text = e.title;
+      _amount.text = Fmt.money(e.amount).replaceAll(' ₫', '');
+      _category = e.category;
+      if (!_categories.contains(_category)) _category = 'Khác';
+      _mode = e.splitMode;
+      _paidBy = e.paidById;
+      _date = e.date;
+      _note.text = e.note ?? '';
+      for (final s in e.shares) {
+        _selected.add(s.userId);
+        _values[s.userId]?.text = _mode == 'Exact' ? Fmt.money(s.value).replaceAll(' ₫', '') : _num(s.value);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_title, _amount, _note, ..._values.values]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  static String _num(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
+  double get _total => Validators.parseNumber(_amount.text).toDouble();
+  double _valueOf(int id) =>
+      _mode == 'Exact' ? Validators.parseNumber(_values[id]!.text).toDouble() : double.tryParse(_values[id]!.text.replaceAll(',', '.')) ?? 0;
+
+  /// Xem trước số tiền từng người chịu (giống cách server tính).
+  Map<int, double> get _preview {
+    final ids = widget.members.map((m) => m.id).where(_selected.contains).toList();
+    if (ids.isEmpty || _total <= 0) return {};
+    switch (_mode) {
+      case 'Exact':
+        return {for (final id in ids) id: _valueOf(id)};
+      case 'Percent':
+      case 'Shares':
+        final sum = ids.fold<double>(0, (a, id) => a + _valueOf(id));
+        if (sum <= 0) return {for (final id in ids) id: 0};
+        return {for (final id in ids) id: (_total * _valueOf(id) / sum).floorToDouble()};
+      default:
+        final each = (_total / ids.length).floorToDouble();
+        return {for (var i = 0; i < ids.length; i++) ids[i]: each + (i == 0 ? _total - each * ids.length : 0)};
+    }
+  }
+
+  /// Câu báo lỗi chia tiền (null nếu ổn).
+  String? get _splitError {
+    if (_selected.isEmpty) return 'Chọn ít nhất một người cùng chịu';
+    final ids = _selected.toList();
+    final sum = ids.fold<double>(0, (a, id) => a + _valueOf(id));
+    if (_mode == 'Exact' && sum != _total) return 'Tổng từng người ${Fmt.money(sum)} phải bằng ${Fmt.money(_total)}';
+    if (_mode == 'Percent' && (sum - 100).abs() > 0.01) return 'Tổng phần trăm đang là ${_num(sum)}%, cần đúng 100%';
+    if (_mode == 'Shares' && ids.any((id) => _valueOf(id) <= 0)) return 'Mỗi người cần ít nhất 1 phần';
+    return null;
+  }
+
+  void _setMode(String m) => setState(() {
+        _mode = m;
+        // Điền sẵn giá trị gợi ý cho cách chia mới
+        final ids = _selected.toList();
+        // Phần trăm chia đều, phần lẻ dồn cho người đầu để tổng đúng 100%
+        final base = ids.isEmpty ? 0.0 : (10000 / ids.length).floor() / 100;
+        for (var i = 0; i < ids.length; i++) {
+          _values[ids[i]]!.text = switch (m) {
+            'Percent' => _num(i == 0 ? ((100 - base * (ids.length - 1)) * 100).round() / 100 : base),
+            'Shares' => '1',
+            _ => '',
+          };
+        }
+      });
+
+  Future<void> _pickDate() async {
+    final d = await showDatePicker(context: context, initialDate: _date, firstDate: DateTime(2020), lastDate: DateTime.now());
+    if (d != null) setState(() => _date = d);
+  }
+
+  Future<void> _save() async {
+    if (!_form.currentState!.validate()) return;
+    final err = _splitError;
+    if (err != null) return showSnack(context, err, error: true);
+    setState(() => _saving = true);
+    try {
+      await GroupService().saveExpense(
+        widget.groupId,
+        id: widget.expense?.id,
+        type: _type,
+        title: _title.text.trim(),
+        amount: _total,
+        category: _category,
+        paidById: _paidBy,
+        date: _date,
+        splitMode: _mode,
+        note: _note.text.trim().isEmpty ? null : _note.text.trim(),
+        shares: [for (final m in widget.members) if (_selected.contains(m.id)) (m.id, _mode == 'Equal' ? 1 : _valueOf(m.id))],
+      );
+      if (!mounted) return;
+      showSnack(context, widget.expense == null ? 'Đã ghi khoản mới' : 'Đã lưu thay đổi');
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) showSnack(context, e.toString(), error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final preview = _preview;
+    final err = _total > 0 ? _splitError : null;
+    final income = _type == 'Income';
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.expense == null ? 'Ghi khoản thu chi' : 'Sửa khoản thu chi')),
+      body: Form(
+        key: _form,
+        child: ResponsiveCenter(
+          maxWidth: 760,
+          child: ListView(padding: const EdgeInsets.all(16), children: [
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'Expense', label: Text('Khoản chi'), icon: Icon(Icons.north_east_rounded)),
+                ButtonSegment(value: 'Income', label: Text('Khoản thu'), icon: Icon(Icons.south_west_rounded)),
+              ],
+              selected: {_type},
+              onSelectionChanged: (v) => setState(() => _type = v.first),
+            ),
+            const SizedBox(height: 14),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(children: [
+                  TextFormField(
+                    controller: _title,
+                    validator: (v) => Validators.required(v, 'nội dung'),
+                    decoration: InputDecoration(
+                        labelText: income ? 'Nội dung (VD: Bán ve chai)' : 'Nội dung (VD: Tiền điện tháng 11)',
+                        prefixIcon: const Icon(Icons.edit_note_rounded)),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _amount,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                    onChanged: (_) => setState(() {}),
+                    validator: (v) => Validators.parseNumber(v ?? '') < 1000 ? 'Số tiền tối thiểu 1.000 ₫' : null,
+                    decoration: const InputDecoration(labelText: 'Số tiền (₫)', prefixIcon: Icon(Icons.payments_outlined)),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        initialValue: _category,
+                        isExpanded: true,
+                        decoration: const InputDecoration(labelText: 'Danh mục', prefixIcon: Icon(Icons.category_outlined)),
+                        items: [for (final c in _categories) DropdownMenuItem(value: c, child: Text(c))],
+                        onChanged: (v) => setState(() => _category = v!),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: InkWell(
+                        onTap: _pickDate,
+                        child: InputDecorator(
+                          decoration: const InputDecoration(labelText: 'Ngày', prefixIcon: Icon(Icons.event_outlined)),
+                          child: Text(Fmt.date(_date)),
+                        ),
+                      ),
+                    ),
+                  ]),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<int>(
+                    initialValue: _paidBy,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                        labelText: income ? 'Ai đang giữ tiền' : 'Ai đã trả tiền', prefixIcon: const Icon(Icons.person_pin_outlined)),
+                    items: [for (final m in widget.members) DropdownMenuItem(value: m.id, child: Text(m.name))],
+                    onChanged: (v) => setState(() => _paidBy = v!),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _note,
+                    decoration: const InputDecoration(labelText: 'Ghi chú (không bắt buộc)', prefixIcon: Icon(Icons.sticky_note_2_outlined)),
+                  ),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(income ? 'Chia cho ai' : 'Ai cùng chịu',
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
+                  const SizedBox(height: 10),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: SegmentedButton<String>(
+                      segments: [for (final m in _modes) ButtonSegment(value: m.$1, label: Text(m.$2))],
+                      selected: {_mode},
+                      onSelectionChanged: (v) => _setMode(v.first),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final m in widget.members)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Row(children: [
+                        Checkbox(
+                          value: _selected.contains(m.id),
+                          onChanged: (v) => setState(() => v == true ? _selected.add(m.id) : _selected.remove(m.id)),
+                        ),
+                        Expanded(child: Text(m.name, style: const TextStyle(fontWeight: FontWeight.w600))),
+                        if (_mode != 'Equal' && _selected.contains(m.id))
+                          SizedBox(
+                            width: 120,
+                            child: TextField(
+                              controller: _values[m.id],
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              onChanged: (_) => setState(() {}),
+                              textAlign: TextAlign.right,
+                              decoration: InputDecoration(
+                                isDense: true,
+                                suffixText: switch (_mode) { 'Percent' => '%', 'Shares' => 'phần', _ => '₫' },
+                              ),
+                            ),
+                          ),
+                        const SizedBox(width: 12),
+                        SizedBox(
+                          width: 100,
+                          child: Text(preview.containsKey(m.id) ? Fmt.money(preview[m.id]!) : '',
+                              textAlign: TextAlign.right, style: TextStyle(color: AppColors.textSecondary)),
+                        ),
+                      ]),
+                    ),
+                  if (err != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(err, style: const TextStyle(color: AppColors.danger, fontWeight: FontWeight.w600)),
+                    ),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 16),
+            PrimaryButton(label: 'Lưu', icon: Icons.check_rounded, loading: _saving, onPressed: _save),
+            const SizedBox(height: 24),
+          ]),
+        ),
+      ),
+    );
+  }
+}

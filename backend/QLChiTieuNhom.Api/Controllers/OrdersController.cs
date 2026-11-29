@@ -13,7 +13,8 @@ namespace QLChiTieuNhom.Api.Controllers;
 [ApiController]
 [Route("api/orders")]
 [Authorize]
-public class OrdersController(AppDbContext db, PaymentQrService payment, FileStorageService files, RealtimeNotifier realtime) : ControllerBase
+public class OrdersController(AppDbContext db, PaymentQrService payment, FileStorageService files, RealtimeNotifier realtime,
+    GroupMoney money) : ControllerBase
 {
     [HttpPost("checkout")]
     public async Task<IActionResult> Checkout(CheckoutRequest req)
@@ -82,6 +83,9 @@ public class OrdersController(AppDbContext db, PaymentQrService payment, FileSto
         db.Orders.Add(order);
         db.CartItems.RemoveRange(cart); // làm trống giỏ
         await db.SaveChangesAsync();
+        if (req.GroupId.HasValue)
+            GroupLog.Add(db, req.GroupId.Value, uid, $"đã đặt đơn {order.Code} {OrderMoney.Money(order.TotalAmount)}"
+                + (req.PaymentMethod == PaymentMethods.Fund ? " (trả bằng quỹ nhóm)" : ""));
         if (req.PaymentMethod == PaymentMethods.Fund)
         {
             db.GroupFundTransactions.Add(new GroupFundTransaction
@@ -92,8 +96,10 @@ public class OrdersController(AppDbContext db, PaymentQrService payment, FileSto
             });
             await db.SaveChangesAsync();
         }
+        await db.SaveChangesAsync();
         await tx.CommitAsync();
         await realtime.OrderChanged(order, "created");
+        if (req.GroupId.HasValue) await money.CheckBudgetsAsync(req.GroupId.Value);
         return Ok(await LoadDto(order.Id));
     }
 
@@ -148,6 +154,7 @@ public class OrdersController(AppDbContext db, PaymentQrService payment, FileSto
         order.CancelReason = req.Reason.Trim();
         order.CancelledBy = "Customer";
         order.UpdatedAt = DateTime.Now;
+        if (order.GroupId.HasValue) GroupLog.Add(db, order.GroupId.Value, order.UserId, $"đã hủy đơn {order.Code} ({order.CancelReason})");
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         await realtime.OrderChanged(order, "cancelled");

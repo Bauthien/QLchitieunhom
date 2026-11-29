@@ -45,14 +45,14 @@ class EmptyView extends StatelessWidget {
           children: [
             Container(
               padding: const EdgeInsets.all(22),
-              decoration: const BoxDecoration(color: AppColors.primarySoft, shape: BoxShape.circle),
+              decoration: BoxDecoration(color: AppColors.primarySoft, shape: BoxShape.circle),
               child: Icon(icon, size: 44, color: AppColors.primary),
             ),
             const SizedBox(height: 16),
             Text(title, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
             if (message != null) ...[
               const SizedBox(height: 6),
-              Text(message!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textSecondary)),
+              Text(message!, textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
             ],
             if (action != null) ...[const SizedBox(height: 18), action!],
           ],
@@ -216,7 +216,7 @@ class DemoOtpBanner extends StatelessWidget {
         Expanded(
           child: Text.rich(TextSpan(children: [
             const TextSpan(text: 'Chế độ demo (chưa cấu hình email): mã OTP là '),
-            TextSpan(text: otp, style: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 2, color: AppColors.navy)),
+            TextSpan(text: otp, style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 2, color: AppColors.navy)),
           ])),
         ),
       ]),

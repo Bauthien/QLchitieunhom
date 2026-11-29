@@ -51,6 +51,18 @@ class AuthService {
       AppUser.fromJson(await _api.put('/auth/me', {'fullName': fullName, 'phone': phone, 'address': address}));
 
   /// Đổi ảnh đại diện (gửi multipart, trường "image").
+  /// Đổi email bước 1: gửi OTP tới email mới. Trả về OTP demo (khi server chưa cấu hình SMTP).
+  Future<String?> requestEmailChange(String newEmail, String password) async =>
+      (await _api.post('/auth/me/email', {'newEmail': newEmail, 'password': password}))['devOtp'] as String?;
+
+  /// Đổi email bước 2: nhập OTP.
+  Future<AppUser> confirmEmailChange(String otp) async => AppUser.fromJson(await _api.post('/auth/me/email/confirm', {'otp': otp}));
+
+  /// Xóa tài khoản: mật khẩu (nếu có) + gõ "XÓA".
+  Future<void> deleteAccount({String? password, required String confirm}) async {
+    await _api.deleteWithBody('/auth/me', {'password': password, 'confirm': confirm});
+  }
+
   Future<AppUser> uploadAvatar(XFile image) async =>
       AppUser.fromJson(await _api.multipart('POST', '/auth/me/avatar', {}, image: image));
 

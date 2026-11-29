@@ -9,6 +9,7 @@ using QLChiTieuNhom.Api.Services;
 var builder = WebApplication.CreateBuilder(args);
 // Mật khẩu email và các cấu hình riêng của máy: appsettings.Local.json (không đưa lên Git)
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
+builder.Configuration.AddEnvironmentVariables(); // biến môi trường vẫn được ưu tiên hơn tệp Local (VD: chạy thử tắt SMTP)
 var config = builder.Configuration;
 
 // ===== Database: SQL Server =====
@@ -58,6 +59,8 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.AllowAnyOrigin().AllowAn
 builder.Services.AddControllers();
 builder.Services.AddSignalR(); // realtime: đơn hàng, nhóm cập nhật ngay trên mọi máy
 builder.Services.AddScoped<RealtimeNotifier>();
+builder.Services.AddScoped<NotificationService>();
+builder.Services.AddScoped<GroupMoney>();
 builder.Services.AddMemoryCache();   // lưu tạm phiên đăng nhập Zalo
 builder.Services.AddHttpClient();    // gọi API của Zalo
 builder.Services.AddScoped<TokenService>();

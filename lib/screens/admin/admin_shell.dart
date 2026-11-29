@@ -113,7 +113,7 @@ class _AdminShellState extends State<AdminShell> {
                   child: const Icon(Icons.admin_panel_settings_rounded, color: Colors.white),
                 ),
                 const SizedBox(height: 6),
-                const Text('ADMIN', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy, letterSpacing: 1.2, fontSize: 12)),
+                Text('ADMIN', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy, letterSpacing: 1.2, fontSize: 12)),
               ]),
             ),
             trailing: Expanded(

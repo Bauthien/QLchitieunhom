@@ -7,6 +7,7 @@ import '../../core/utils/formatters.dart';
 import '../../core/utils/validators.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/cart_provider.dart';
+import '../../providers/theme_provider.dart';
 import '../../widgets/common.dart';
 import 'change_password_screen.dart';
 
@@ -100,11 +101,31 @@ class ProfileScreen extends StatelessWidget {
                     const Divider(indent: 16, endIndent: 16),
                     tile(Icons.lock_outline_rounded, user.hasPassword ? 'Đổi mật khẩu' : 'Đặt mật khẩu',
                         () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ChangePasswordScreen()))),
+                    const Divider(indent: 16, endIndent: 16),
+                    tile(Icons.alternate_email_rounded, 'Đổi email', () => _changeEmail(context)),
                     for (final t in extraTiles) ...[const Divider(indent: 16, endIndent: 16), t],
                   ]),
                 ),
                 const SizedBox(height: 14),
-                Card(child: tile(Icons.logout_rounded, 'Đăng xuất', () => _logout(context), color: AppColors.danger)),
+                Card(
+                  child: SwitchListTile(
+                    secondary: Icon(context.watch<ThemeProvider>().isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+                        color: AppColors.primaryDark),
+                    title: const Text('Giao diện tối', style: TextStyle(fontWeight: FontWeight.w600)),
+                    value: context.watch<ThemeProvider>().isDark,
+                    onChanged: (v) => context.read<ThemeProvider>().setDark(v, context),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Card(
+                  child: Column(children: [
+                    tile(Icons.logout_rounded, 'Đăng xuất', () => _logout(context), color: AppColors.danger),
+                    if (!user.isAdmin) ...[
+                      const Divider(indent: 16, endIndent: 16),
+                      tile(Icons.person_off_outlined, 'Xóa tài khoản', () => _deleteAccount(context), color: AppColors.danger),
+                    ],
+                  ]),
+                ),
                 const SizedBox(height: 24),
               ]),
             ),
@@ -112,6 +133,112 @@ class ProfileScreen extends StatelessWidget {
         ]),
       ),
     );
+  }
+
+  /// Đổi email: nhập email mới + mật khẩu -> nhận OTP ở email mới -> nhập OTP.
+  Future<void> _changeEmail(BuildContext context) async {
+    final auth = context.read<AuthProvider>();
+    if (!auth.user!.hasPassword) {
+      showSnack(context, 'Hãy đặt mật khẩu trước khi đổi email (mục Đặt mật khẩu)', error: true);
+      return;
+    }
+    final mail = TextEditingController();
+    final pass = TextEditingController();
+    final otp = TextEditingController();
+    var step = 1;
+    String? demoOtp;
+    await showDialog(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, setLocal) => AlertDialog(
+          title: Text(step == 1 ? 'Đổi email' : 'Nhập mã OTP'),
+          content: SizedBox(
+            width: 400,
+            child: Column(mainAxisSize: MainAxisSize.min, children: step == 1
+                ? [
+                    TextField(controller: mail, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email mới')),
+                    const SizedBox(height: 12),
+                    TextField(controller: pass, obscureText: true, decoration: const InputDecoration(labelText: 'Mật khẩu hiện tại')),
+                  ]
+                : [
+                    Text('Mã OTP đã gửi tới ${mail.text.trim()}. Mã có hiệu lực 10 phút.'),
+                    if (demoOtp != null) ...[const SizedBox(height: 8), DemoOtpBanner(demoOtp!)],
+                    const SizedBox(height: 12),
+                    TextField(controller: otp, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Mã OTP')),
+                  ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c), child: const Text('Hủy')),
+            FilledButton(
+              onPressed: () async {
+                if (step == 1) {
+                  final err = Validators.email(mail.text);
+                  if (err != null) return showSnack(c, err, error: true);
+                  try {
+                    demoOtp = await auth.requestEmailChange(mail.text, pass.text);
+                    setLocal(() => step = 2);
+                  } catch (e) {
+                    if (c.mounted) showSnack(c, e.toString(), error: true);
+                  }
+                } else {
+                  if (await runAction(c, () => auth.confirmEmailChange(otp.text), success: 'Đã đổi email') && c.mounted) Navigator.pop(c);
+                }
+              },
+              child: Text(step == 1 ? 'Gửi mã OTP' : 'Xác nhận'),
+            ),
+          ],
+        ),
+      ),
+    );
+    for (final x in [mail, pass, otp]) {
+      x.dispose();
+    }
+  }
+
+  /// Xóa tài khoản: nhập mật khẩu (nếu có) và gõ "XÓA".
+  Future<void> _deleteAccount(BuildContext context) async {
+    final auth = context.read<AuthProvider>();
+    final cart = context.read<CartProvider>();
+    final nav = Navigator.of(context);
+    final pass = TextEditingController();
+    final confirm = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        icon: Icon(Icons.warning_amber_rounded, color: AppColors.danger, size: 40),
+        title: const Text('Xóa tài khoản'),
+        content: SizedBox(
+          width: 420,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Thông tin cá nhân sẽ bị xóa, bạn sẽ rời mọi nhóm và không đăng nhập lại được. '
+                'Lịch sử đơn hàng, chi tiêu của nhóm vẫn được giữ dưới tên "Người dùng đã xóa". Không thể hoàn tác.'),
+            const SizedBox(height: 12),
+            if (auth.user!.hasPassword) ...[
+              TextField(controller: pass, obscureText: true, decoration: const InputDecoration(labelText: 'Mật khẩu')),
+              const SizedBox(height: 12),
+            ],
+            TextField(controller: confirm, decoration: const InputDecoration(labelText: 'Gõ chữ XÓA để xác nhận')),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Hủy')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            onPressed: () async {
+              final done = await runAction(c, () => auth.deleteAccount(password: pass.text.isEmpty ? null : pass.text, confirm: confirm.text));
+              if (done && c.mounted) Navigator.pop(c, true);
+            },
+            child: const Text('Xóa vĩnh viễn'),
+          ),
+        ],
+      ),
+    );
+    pass.dispose();
+    confirm.dispose();
+    if (ok == true) {
+      cart.reset();
+      nav.popUntil((r) => r.isFirst);
+    }
   }
 
   Future<void> _changeAvatar(BuildContext context) async {
@@ -222,7 +349,7 @@ class _InfoRow extends StatelessWidget {
   Widget build(BuildContext context) => ListTile(
         dense: true,
         leading: Icon(icon, color: AppColors.textSecondary),
-        title: Text(label, style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
-        subtitle: Text(value, style: const TextStyle(color: AppColors.textPrimary, fontSize: 15, fontWeight: FontWeight.w500)),
+        title: Text(label, style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+        subtitle: Text(value, style: TextStyle(color: AppColors.textPrimary, fontSize: 15, fontWeight: FontWeight.w500)),
       );
 }

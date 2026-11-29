@@ -107,7 +107,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     Text(info.provider, style: TextStyle(color: _brand, fontWeight: FontWeight.w800, fontSize: 16)),
                     const SizedBox(height: 4),
                     Text('Quét mã bằng ứng dụng ${_isVnPay ? 'VNPay / ngân hàng' : 'ngân hàng'}',
-                        style: const TextStyle(color: AppColors.textSecondary)),
+                        style: TextStyle(color: AppColors.textSecondary)),
                     const SizedBox(height: 16),
                     Container(
                       padding: const EdgeInsets.all(12),
@@ -120,7 +120,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                         size: 230,
                         backgroundColor: Colors.white,
                         eyeStyle: QrEyeStyle(eyeShape: QrEyeShape.square, color: _brand),
-                        dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: AppColors.textPrimary),
+                        dataModuleStyle: QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: AppColors.textPrimary),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -157,7 +157,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 child: const Text('Thanh toán sau'),
               ),
               const SizedBox(height: 12),
-              const Text(
+              Text(
                 'Lưu ý: Đây là môi trường demo. Nút "Giả lập" thay cho bước ngân hàng/VNPay gửi kết quả về hệ thống.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: AppColors.textHint, fontSize: 12),
@@ -172,7 +172,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
   Widget _row(String label, String value, {bool copy = false}) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Row(children: [
-          SizedBox(width: 120, child: Text(label, style: const TextStyle(color: AppColors.textSecondary))),
+          SizedBox(width: 120, child: Text(label, style: TextStyle(color: AppColors.textSecondary))),
           Expanded(child: Text(value, style: const TextStyle(fontWeight: FontWeight.w700))),
           if (copy)
             IconButton(

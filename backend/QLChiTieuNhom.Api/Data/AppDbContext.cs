@@ -15,6 +15,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<GroupFundTransaction> GroupFundTransactions => Set<GroupFundTransaction>();
     public DbSet<Friendship> Friendships => Set<Friendship>();
+    public DbSet<GroupExpense> GroupExpenses => Set<GroupExpense>();
+    public DbSet<GroupExpenseShare> GroupExpenseShares => Set<GroupExpenseShare>();
+    public DbSet<Settlement> Settlements => Set<Settlement>();
+    public DbSet<GroupCategoryBudget> GroupCategoryBudgets => Set<GroupCategoryBudget>();
+    public DbSet<GroupBudgetAlert> GroupBudgetAlerts => Set<GroupBudgetAlert>();
+    public DbSet<GroupActivity> GroupActivities => Set<GroupActivity>();
+    public DbSet<Notification> Notifications => Set<Notification>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -33,6 +40,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.Provider).HasMaxLength(20);
             e.Property(x => x.OtpCode).HasMaxLength(10);
             e.Property(x => x.OtpPurpose).HasMaxLength(20);
+            e.Property(x => x.PendingEmail).HasMaxLength(150);
         });
 
         b.Entity<Category>(e =>
@@ -66,6 +74,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.InviteCode).HasMaxLength(10);
             e.Property(x => x.MonthlyBudget).HasPrecision(18, 0);
             e.Property(x => x.FundBalance).HasPrecision(18, 0);
+            e.Property(x => x.WeeklyBudget).HasPrecision(18, 0);
             e.HasOne(x => x.Owner).WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -118,6 +127,70 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.Status).HasMaxLength(20);
             e.HasOne(x => x.Requester).WithMany().HasForeignKey(x => x.RequesterId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.Addressee).WithMany().HasForeignKey(x => x.AddresseeId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<GroupExpense>(e =>
+        {
+            e.Property(x => x.Type).HasMaxLength(20);
+            e.Property(x => x.Title).HasMaxLength(200);
+            e.Property(x => x.Category).HasMaxLength(100);
+            e.Property(x => x.SplitMode).HasMaxLength(20);
+            e.Property(x => x.Note).HasMaxLength(500);
+            e.Property(x => x.Amount).HasPrecision(18, 0);
+            e.HasIndex(x => new { x.GroupId, x.Date });
+            e.HasOne(x => x.Group).WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.PaidBy).WithMany().HasForeignKey(x => x.PaidById).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<GroupExpenseShare>(e =>
+        {
+            e.Property(x => x.Value).HasPrecision(18, 2);
+            e.Property(x => x.Amount).HasPrecision(18, 0);
+            e.HasOne(x => x.Expense).WithMany(x => x.Shares).HasForeignKey(x => x.ExpenseId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<Settlement>(e =>
+        {
+            e.Property(x => x.Amount).HasPrecision(18, 0);
+            e.Property(x => x.Status).HasMaxLength(20);
+            e.Property(x => x.Note).HasMaxLength(300);
+            e.HasOne(x => x.Group).WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.FromUser).WithMany().HasForeignKey(x => x.FromUserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.ToUser).WithMany().HasForeignKey(x => x.ToUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<GroupCategoryBudget>(e =>
+        {
+            e.HasIndex(x => new { x.GroupId, x.Category }).IsUnique();
+            e.Property(x => x.Category).HasMaxLength(100);
+            e.Property(x => x.MonthlyLimit).HasPrecision(18, 0);
+            e.HasOne(x => x.Group).WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<GroupBudgetAlert>(e =>
+        {
+            e.HasIndex(x => new { x.GroupId, x.Key }).IsUnique();
+            e.Property(x => x.Key).HasMaxLength(150);
+            e.HasOne<Group>().WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<GroupActivity>(e =>
+        {
+            e.Property(x => x.Action).HasMaxLength(500);
+            e.HasIndex(x => new { x.GroupId, x.CreatedAt });
+            e.HasOne(x => x.Group).WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<Notification>(e =>
+        {
+            e.Property(x => x.Type).HasMaxLength(20);
+            e.Property(x => x.Title).HasMaxLength(200);
+            e.Property(x => x.Body).HasMaxLength(500);
+            e.Property(x => x.Link).HasMaxLength(100);
+            e.HasIndex(x => new { x.UserId, x.IsRead, x.CreatedAt });
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<OrderItem>(e =>

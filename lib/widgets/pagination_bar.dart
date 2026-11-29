@@ -18,7 +18,7 @@ class PaginationBar extends StatelessWidget {
           ? const SizedBox.shrink()
           : Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text('$totalItems kết quả', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textSecondary)),
+              child: Text('$totalItems kết quả', textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
             );
     }
     final pages = _visiblePages();
@@ -43,7 +43,7 @@ class PaginationBar extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text('Trang $page/$totalPages · $totalItems kết quả',
-                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+                  style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
             ),
         ],
       ),

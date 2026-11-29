@@ -391,6 +391,9 @@ class GroupSummary {
   final double spentThisMonth;
   final double fundBalance;
   final bool isOwner;
+  final String? avatarUrl;
+  final DateTime? startDate;
+  final DateTime? endDate;
 
   GroupSummary({
     required this.id,
@@ -403,6 +406,9 @@ class GroupSummary {
     required this.spentThisMonth,
     this.fundBalance = 0,
     required this.isOwner,
+    this.avatarUrl,
+    this.startDate,
+    this.endDate,
   });
 
   factory GroupSummary.fromJson(Map<String, dynamic> j) => GroupSummary(
@@ -416,6 +422,9 @@ class GroupSummary {
         spentThisMonth: _d(j['spentThisMonth']),
         fundBalance: _d(j['fundBalance']),
         isOwner: j['isOwner'] ?? false,
+        avatarUrl: j['avatarUrl'],
+        startDate: j['startDate'] == null ? null : _dt(j['startDate']),
+        endDate: j['endDate'] == null ? null : _dt(j['endDate']),
       );
 }
 
@@ -427,6 +436,11 @@ class GroupMemberStat {
   final double paid;
   final int orderCount;
   final double balance;
+  final bool isCoAdmin;
+  final String? avatarUrl;
+
+  /// Chữ cái đầu của tên (ảnh đại diện giữ chỗ).
+  String get initials => name.trim().isEmpty ? '?' : name.trim().split(' ').last[0].toUpperCase();
 
   GroupMemberStat({
     required this.userId,
@@ -436,6 +450,8 @@ class GroupMemberStat {
     required this.paid,
     required this.orderCount,
     required this.balance,
+    this.isCoAdmin = false,
+    this.avatarUrl,
   });
 
   factory GroupMemberStat.fromJson(Map<String, dynamic> j) => GroupMemberStat(
@@ -446,6 +462,8 @@ class GroupMemberStat {
         paid: _d(j['paid']),
         orderCount: j['orderCount'] ?? 0,
         balance: _d(j['balance']),
+        isCoAdmin: j['isCoAdmin'] ?? false,
+        avatarUrl: j['avatarUrl'],
       );
 }
 
@@ -456,6 +474,15 @@ class GroupDetail {
   final String inviteCode;
   final double monthlyBudget;
   final double fundBalance;
+  final double weeklyBudget;
+  final double weekSpent;
+  final double totalIncome;
+  final String? avatarUrl;
+  final DateTime? startDate;
+  final DateTime? endDate;
+  /// Trưởng nhóm hoặc phó nhóm: được sửa nhóm, ngân sách, thêm / xóa thành viên.
+  final bool canManage;
+  final List<({String category, double limit, double spent})> categoryBudgets;
   final int ownerId;
   final String ownerName;
   final bool isOwner;
@@ -476,6 +503,14 @@ class GroupDetail {
     required this.inviteCode,
     required this.monthlyBudget,
     this.fundBalance = 0,
+    this.weeklyBudget = 0,
+    this.weekSpent = 0,
+    this.totalIncome = 0,
+    this.avatarUrl,
+    this.startDate,
+    this.endDate,
+    this.canManage = false,
+    this.categoryBudgets = const [],
     required this.ownerId,
     required this.ownerName,
     required this.isOwner,
@@ -496,6 +531,16 @@ class GroupDetail {
         inviteCode: j['inviteCode'],
         monthlyBudget: _d(j['monthlyBudget']),
         fundBalance: _d(j['fundBalance']),
+        weeklyBudget: _d(j['weeklyBudget']),
+        weekSpent: _d(j['weekSpent']),
+        totalIncome: _d(j['totalIncome']),
+        avatarUrl: j['avatarUrl'],
+        startDate: j['startDate'] == null ? null : _dt(j['startDate']),
+        endDate: j['endDate'] == null ? null : _dt(j['endDate']),
+        canManage: j['canManage'] ?? false,
+        categoryBudgets: ((j['categoryBudgets'] as List?) ?? [])
+            .map((c) => (category: c['category'] as String, limit: _d(c['monthlyLimit']), spent: _d(c['spent'])))
+            .toList(),
         ownerId: j['ownerId'],
         ownerName: j['ownerName'] ?? '',
         isOwner: j['isOwner'] ?? false,
@@ -703,4 +748,171 @@ class UserSearchResult {
 
   factory UserSearchResult.fromJson(Map<String, dynamic> j) =>
       UserSearchResult(user: PublicUser.fromJson(j['user']), relation: j['relation'], friendshipId: j['friendshipId']);
+}
+
+// ===================== Thu chi tự ghi, công nợ =====================
+
+class ExpenseShare {
+  final int userId;
+  final String name;
+  final double value;
+  final double amount;
+  ExpenseShare({required this.userId, required this.name, required this.value, required this.amount});
+  factory ExpenseShare.fromJson(Map<String, dynamic> j) =>
+      ExpenseShare(userId: j['userId'], name: j['name'] ?? '', value: _d(j['value']), amount: _d(j['amount']));
+}
+
+/// Khoản thu / chi nhóm tự ghi.
+class GroupExpense {
+  final int id;
+  final String type; // Expense / Income
+  final String title;
+  final double amount;
+  final String category;
+  final int paidById;
+  final String paidByName;
+  final DateTime date;
+  final String splitMode; // Equal / Exact / Percent / Shares
+  final String? note;
+  final int createdById;
+  final List<ExpenseShare> shares;
+
+  GroupExpense({
+    required this.id,
+    required this.type,
+    required this.title,
+    required this.amount,
+    required this.category,
+    required this.paidById,
+    required this.paidByName,
+    required this.date,
+    required this.splitMode,
+    this.note,
+    required this.createdById,
+    required this.shares,
+  });
+
+  bool get isIncome => type == 'Income';
+
+  factory GroupExpense.fromJson(Map<String, dynamic> j) => GroupExpense(
+        id: j['id'],
+        type: j['type'],
+        title: j['title'] ?? '',
+        amount: _d(j['amount']),
+        category: j['category'] ?? 'Khác',
+        paidById: j['paidById'],
+        paidByName: j['paidByName'] ?? '',
+        date: _dt(j['date']),
+        splitMode: j['splitMode'] ?? 'Equal',
+        note: j['note'],
+        createdById: j['createdById'],
+        shares: ((j['shares'] as List?) ?? []).map((e) => ExpenseShare.fromJson(e)).toList(),
+      );
+}
+
+class DebtBalance {
+  final int userId;
+  final String name;
+  final String? avatarUrl;
+  final double paid;
+  final double owed;
+  /// > 0: được nhận lại, < 0: còn nợ.
+  final double net;
+  DebtBalance({required this.userId, required this.name, this.avatarUrl, required this.paid, required this.owed, required this.net});
+  factory DebtBalance.fromJson(Map<String, dynamic> j) => DebtBalance(
+      userId: j['userId'], name: j['name'] ?? '', avatarUrl: j['avatarUrl'], paid: _d(j['paid']), owed: _d(j['owed']), net: _d(j['net']));
+}
+
+class DebtTransfer {
+  final int fromUserId;
+  final String fromName;
+  final int toUserId;
+  final String toName;
+  final double amount;
+  DebtTransfer({required this.fromUserId, required this.fromName, required this.toUserId, required this.toName, required this.amount});
+  factory DebtTransfer.fromJson(Map<String, dynamic> j) => DebtTransfer(
+      fromUserId: j['fromUserId'], fromName: j['fromName'] ?? '', toUserId: j['toUserId'], toName: j['toName'] ?? '', amount: _d(j['amount']));
+}
+
+class SettlementItem {
+  final int id;
+  final int fromUserId;
+  final String fromName;
+  final int toUserId;
+  final String toName;
+  final double amount;
+  final String? note;
+  final String status; // Pending / Confirmed
+  final DateTime createdAt;
+  SettlementItem({
+    required this.id,
+    required this.fromUserId,
+    required this.fromName,
+    required this.toUserId,
+    required this.toName,
+    required this.amount,
+    this.note,
+    required this.status,
+    required this.createdAt,
+  });
+  bool get isPending => status == 'Pending';
+  factory SettlementItem.fromJson(Map<String, dynamic> j) => SettlementItem(
+        id: j['id'],
+        fromUserId: j['fromUserId'],
+        fromName: j['fromName'] ?? '',
+        toUserId: j['toUserId'],
+        toName: j['toName'] ?? '',
+        amount: _d(j['amount']),
+        note: j['note'],
+        status: j['status'],
+        createdAt: _dt(j['createdAt']),
+      );
+}
+
+class GroupDebts {
+  final List<DebtBalance> balances;
+  final List<DebtTransfer> transfers;
+  final double myNet;
+  final List<SettlementItem> settlements;
+  GroupDebts({required this.balances, required this.transfers, required this.myNet, required this.settlements});
+  factory GroupDebts.fromJson(Map<String, dynamic> j) => GroupDebts(
+        balances: (j['balances'] as List).map((e) => DebtBalance.fromJson(e)).toList(),
+        transfers: (j['transfers'] as List).map((e) => DebtTransfer.fromJson(e)).toList(),
+        myNet: _d(j['myNet']),
+        settlements: (j['settlements'] as List).map((e) => SettlementItem.fromJson(e)).toList(),
+      );
+}
+
+class GroupActivityItem {
+  final int id;
+  final String userName;
+  final String? avatarUrl;
+  final String action;
+  final DateTime createdAt;
+  GroupActivityItem({required this.id, required this.userName, this.avatarUrl, required this.action, required this.createdAt});
+  factory GroupActivityItem.fromJson(Map<String, dynamic> j) => GroupActivityItem(
+      id: j['id'], userName: j['userName'] ?? '', avatarUrl: j['avatarUrl'], action: j['action'] ?? '', createdAt: _dt(j['createdAt']));
+}
+
+// ===================== Thông báo =====================
+
+class AppNotification {
+  final int id;
+  final String type;
+  final String title;
+  final String? body;
+  /// "order:12", "group:3", "friends", "friends:requests"
+  final String? link;
+  final bool isRead;
+  final DateTime createdAt;
+  AppNotification({required this.id, required this.type, required this.title, this.body, this.link, required this.isRead, required this.createdAt});
+  factory AppNotification.fromJson(Map<String, dynamic> j) => AppNotification(
+        id: j['id'],
+        type: j['type'] ?? '',
+        title: j['title'] ?? '',
+        body: j['body'],
+        link: j['link'],
+        isRead: j['isRead'] ?? false,
+        createdAt: _dt(j['createdAt']),
+      );
 }

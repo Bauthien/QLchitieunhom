@@ -49,8 +49,12 @@ public record OrderDto(int Id, string Code, int UserId, string UserName, string 
 }
 
 // ===== Nhóm chi tiêu =====
-public record CreateGroupRequest([Required(ErrorMessage = "Vui lòng nhập tên nhóm")] string Name, string? Description, decimal MonthlyBudget);
-public record UpdateGroupRequest([Required(ErrorMessage = "Vui lòng nhập tên nhóm")] string Name, string? Description, decimal MonthlyBudget);
+public record CreateGroupRequest([Required(ErrorMessage = "Vui lòng nhập tên nhóm")] string Name, string? Description, decimal MonthlyBudget,
+    decimal WeeklyBudget = 0, DateTime? StartDate = null, DateTime? EndDate = null);
+public record UpdateGroupRequest([Required(ErrorMessage = "Vui lòng nhập tên nhóm")] string Name, string? Description, decimal MonthlyBudget,
+    decimal WeeklyBudget = 0, DateTime? StartDate = null, DateTime? EndDate = null);
+public record CategoryBudgetItem(string Category, decimal MonthlyLimit);
+public record SetCoAdminRequest(bool IsCoAdmin);
 public record JoinGroupRequest([Required] string InviteCode);
 /// <summary>Thêm bạn bè thẳng vào nhóm (không cần mã mời).</summary>
 public record AddMembersRequest(List<int> UserIds);

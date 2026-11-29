@@ -260,9 +260,9 @@ class _UserTile extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Flexible(child: Text(u.fullName, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700))),
-                if (isMe) const Text('  (bạn)', style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+                if (isMe) Text('  (bạn)', style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
               ]),
-              Text(u.email, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+              Text(u.email, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
               const SizedBox(height: 6),
               Wrap(spacing: 6, runSpacing: 4, children: [
                 Pill(

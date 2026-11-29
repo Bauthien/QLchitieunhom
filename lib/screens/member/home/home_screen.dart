@@ -10,6 +10,7 @@ import '../../../data/services/group_service.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../widgets/app_image.dart';
 import '../../../widgets/common.dart';
+import '../../shared/notifications_screen.dart';
 import '../../../widgets/pagination_bar.dart';
 import '../../../widgets/product_card.dart';
 import '../cart/cart_actions.dart';
@@ -144,13 +145,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('Chi tiêu tháng này · ${g.name}',
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
                       const SizedBox(height: 2),
                       Text.rich(TextSpan(children: [
                         TextSpan(text: Fmt.money(g.spentThisMonth),
-                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: AppColors.navy)),
+                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: AppColors.navy)),
                         if (g.monthlyBudget > 0)
-                          TextSpan(text: ' / ${Fmt.money(g.monthlyBudget)}', style: const TextStyle(color: AppColors.textSecondary)),
+                          TextSpan(text: ' / ${Fmt.money(g.monthlyBudget)}', style: TextStyle(color: AppColors.textSecondary)),
                       ])),
                       if (g.monthlyBudget > 0) ...[
                         const SizedBox(height: 8),
@@ -166,7 +167,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ],
                     ]),
                   ),
-                  const Icon(Icons.chevron_right_rounded, color: AppColors.textHint),
+                  Icon(Icons.chevron_right_rounded, color: AppColors.textHint),
                 ]),
               ),
             ),
@@ -287,6 +288,11 @@ class _Header extends StatelessWidget {
               ),
               Container(
                 decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
+                child: const NotificationBell(color: Colors.white),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
                 child: CartIconButton(color: Colors.white, onPressed: () => openCart(context)),
               ),
             ]),
@@ -298,7 +304,7 @@ class _Header extends StatelessWidget {
               child: InkWell(
                 borderRadius: BorderRadius.circular(14),
                 onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchScreen())),
-                child: const Padding(
+                child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                   child: Row(children: [
                     Icon(Icons.search_rounded, color: AppColors.textSecondary),

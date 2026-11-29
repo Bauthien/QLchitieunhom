@@ -286,7 +286,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Tổng thanh toán', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                        Text('Tổng thanh toán', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
                         Text(
                           Fmt.money(cart.totalAmount),
                           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.accent),
@@ -325,7 +325,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               const SizedBox(width: 8),
               Text(
                 title,
-                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy),
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy),
               ),
             ],
           ),
@@ -341,7 +341,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     child: Row(
       children: [
         Expanded(
-          child: Text(a, style: const TextStyle(color: AppColors.textSecondary)),
+          child: Text(a, style: TextStyle(color: AppColors.textSecondary)),
         ),
         Text(b, style: const TextStyle(fontWeight: FontWeight.w600)),
       ],
@@ -383,7 +383,7 @@ class _PaymentOption extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(info.label, style: const TextStyle(fontWeight: FontWeight.w700)),
-                      Text(desc ?? info.desc, style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+                      Text(desc ?? info.desc, style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
                     ],
                   ),
                 ),

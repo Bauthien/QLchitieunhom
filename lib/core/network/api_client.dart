@@ -57,6 +57,10 @@ class ApiClient {
 
   Future<dynamic> delete(String path) => _send(() => http.delete(_uri(path), headers: _headers));
 
+  /// DELETE kèm nội dung JSON (VD: xóa tài khoản cần mật khẩu).
+  Future<dynamic> deleteWithBody(String path, Object body) =>
+      _send(() => http.delete(_uri(path), headers: _headers, body: jsonEncode(body)));
+
   /// Gửi form có file ảnh (multipart/form-data) - dùng cho thêm/sửa danh mục, sản phẩm.
   /// [images]: nhiều ảnh cùng tên trường "images" (ví dụ ảnh minh chứng trả hàng).
   Future<dynamic> multipart(String method, String path, Map<String, String> fields, {XFile? image, List<XFile> images = const []}) {

@@ -88,7 +88,7 @@ class _ReturnRequestScreenState extends State<ReturnRequestScreen> {
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Lý do trả hàng', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
+                Text('Lý do trả hàng', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
                 const SizedBox(height: 10),
                 Wrap(spacing: 8, runSpacing: 8, children: [
                   for (final r in _reasons) FilterPill(label: r, selected: _reason == r, onTap: () => setState(() => _reason = r)),
@@ -109,8 +109,8 @@ class _ReturnRequestScreenState extends State<ReturnRequestScreen> {
               padding: const EdgeInsets.all(16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Ảnh sản phẩm (${_images.length}/$_maxImages)',
-                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
-                const Text('Chụp rõ chỗ lỗi, tem nhãn hoặc sản phẩm bị giao sai', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
+                Text('Chụp rõ chỗ lỗi, tem nhãn hoặc sản phẩm bị giao sai', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
                 const SizedBox(height: 12),
                 Wrap(spacing: 10, runSpacing: 10, children: [
                   for (var i = 0; i < _images.length; i++)

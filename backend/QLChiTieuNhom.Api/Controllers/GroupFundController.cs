@@ -19,7 +19,7 @@ namespace QLChiTieuNhom.Api.Controllers;
 [ApiController]
 [Route("api/groups/{groupId:int}/fund")]
 [Authorize]
-public class GroupFundController(AppDbContext db, PaymentQrService payment, RealtimeNotifier realtime) : ControllerBase
+public class GroupFundController(AppDbContext db, PaymentQrService payment, RealtimeNotifier realtime, NotificationService notify) : ControllerBase
 {
     private const decimal MinTopUp = 10_000;
     private const decimal MaxTopUp = 50_000_000;
@@ -98,9 +98,14 @@ public class GroupFundController(AppDbContext db, PaymentQrService payment, Real
             .ExecuteUpdateAsync(s => s.SetProperty(g => g.FundBalance, g => g.FundBalance + amount));
         t.Status = "Completed";
         t.CompletedAt = DateTime.Now;
+        GroupLog.Add(db, groupId, t.UserId, $"đã nạp {OrderMoney.Money(t.Amount)} vào quỹ");
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         await realtime.GroupChanged(groupId, "fund");
+        var info = await db.Groups.Where(g => g.Id == groupId)
+            .Select(g => new { g.Name, me = db.Users.Where(u => u.Id == t.UserId).Select(u => u.FullName).First(),
+                               others = g.Members.Where(m => m.UserId != t.UserId).Select(m => m.UserId).ToList() }).FirstAsync();
+        await notify.NotifyAsync(info.others, "fund", $"{info.me} đã nạp {OrderMoney.Money(t.Amount)} vào quỹ {info.Name}", null, $"group:{groupId}");
         var balance = await db.Groups.Where(g => g.Id == groupId).Select(g => g.FundBalance).FirstAsync();
         return Ok(new { transaction = ToDto(t), balance });
     }

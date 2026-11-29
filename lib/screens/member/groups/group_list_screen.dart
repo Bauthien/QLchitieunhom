@@ -5,6 +5,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/utils/validators.dart';
 import '../../../data/models/models.dart';
 import '../../../data/services/group_service.dart';
+import '../../../widgets/app_image.dart';
 import '../../../widgets/common.dart';
 import 'group_detail_screen.dart';
 
@@ -193,24 +194,27 @@ class _GroupCard extends StatelessWidget {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(14)),
-                child: Icon(Icons.groups_rounded, color: color),
+                clipBehavior: Clip.antiAlias,
+                child: g.avatarUrl != null
+                    ? AppImage(url: g.avatarUrl, icon: Icons.groups_rounded, width: 48, height: 48)
+                    : Icon(Icons.groups_rounded, color: color),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(g.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
+                  Text(g.name, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
                   Text('${g.memberCount} thành viên · Trưởng nhóm: ${g.ownerName}',
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
                 ]),
               ),
               if (g.isOwner) const Pill(text: 'Trưởng nhóm', color: AppColors.accent, icon: Icons.star_rounded),
             ]),
             const SizedBox(height: 14),
             Row(children: [
-              const Text('Đã chi tháng này', style: TextStyle(color: AppColors.textSecondary)),
+              Text('Đã chi tháng này', style: TextStyle(color: AppColors.textSecondary)),
               const Spacer(),
-              Text(Fmt.money(g.spentThisMonth), style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy)),
-              if (g.monthlyBudget > 0) Text(' / ${Fmt.money(g.monthlyBudget)}', style: const TextStyle(color: AppColors.textSecondary)),
+              Text(Fmt.money(g.spentThisMonth), style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy)),
+              if (g.monthlyBudget > 0) Text(' / ${Fmt.money(g.monthlyBudget)}', style: TextStyle(color: AppColors.textSecondary)),
             ]),
             if (g.monthlyBudget > 0) ...[
               const SizedBox(height: 8),

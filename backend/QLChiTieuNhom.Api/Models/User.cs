@@ -29,6 +29,8 @@ public class User
     public string? OtpCode { get; set; }
     public string? OtpPurpose { get; set; }
     public DateTime? OtpExpiresAt { get; set; }
+    /// <summary>Email mới đang chờ xác nhận OTP (đổi email).</summary>
+    public string? PendingEmail { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.Now;
 

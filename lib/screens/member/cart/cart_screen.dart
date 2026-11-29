@@ -103,7 +103,7 @@ class _CartItemTile extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(item.productName, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
                   const SizedBox(height: 4),
-                  Text('${Fmt.money(item.price)} / ${item.unit}', style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                  Text('${Fmt.money(item.price)} / ${item.unit}', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
                   const SizedBox(height: 8),
                   Row(children: [
                     QuantityStepper(
@@ -119,7 +119,7 @@ class _CartItemTile extends StatelessWidget {
               ),
               IconButton(
                 tooltip: 'Xóa',
-                icon: const Icon(Icons.close_rounded, color: AppColors.textHint),
+                icon: Icon(Icons.close_rounded, color: AppColors.textHint),
                 onPressed: () async {
                   final ok = await confirmDialog(context, title: 'Xóa sản phẩm', message: 'Xóa "${item.productName}" khỏi giỏ?', confirmText: 'Xóa', danger: true);
                   if (ok && context.mounted) await runAction(context, () => provider.remove(item.id), success: 'Đã xóa khỏi giỏ');
@@ -152,7 +152,7 @@ class _Summary extends StatelessWidget {
             child: Row(children: [
               Expanded(
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Tổng (${cart.totalQuantity} sản phẩm)', style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                  Text('Tổng (${cart.totalQuantity} sản phẩm)', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
                   Text(Fmt.money(cart.totalAmount), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.accent)),
                 ]),
               ),

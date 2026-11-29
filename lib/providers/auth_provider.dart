@@ -103,6 +103,19 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<String?> requestEmailChange(String newEmail, String password) => _service.requestEmailChange(newEmail.trim(), password);
+
+  Future<void> confirmEmailChange(String otp) async {
+    _user = await _service.confirmEmailChange(otp.trim());
+    notifyListeners();
+  }
+
+  /// Xóa tài khoản rồi đăng xuất.
+  Future<void> deleteAccount({String? password, required String confirm}) async {
+    await _service.deleteAccount(password: password, confirm: confirm);
+    await logout();
+  }
+
   Future<void> refreshMe() async {
     _user = await _service.me();
     notifyListeners();

@@ -1,3 +1,5 @@
+import 'package:image_picker/image_picker.dart';
+
 import '../../core/network/api_client.dart';
 import '../models/models.dart';
 
@@ -11,14 +13,84 @@ class GroupService {
   Future<void> create({required String name, String? description, required num monthlyBudget}) =>
       _api.post('/groups', {'name': name, 'description': description, 'monthlyBudget': monthlyBudget});
 
+  static String? _date(DateTime? d) =>
+      d == null ? null : '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
   Future<String> join(String inviteCode) async => (await _api.post('/groups/join', {'inviteCode': inviteCode}))['name'];
 
   Future<GroupDetail> detail(int id, {int? month, int? year}) async =>
       GroupDetail.fromJson(await _api.get('/groups/$id', query: {'month': month, 'year': year}));
 
-  /// Trưởng nhóm sửa tên, mô tả, ngân sách tháng.
-  Future<void> update(int id, {required String name, String? description, required num monthlyBudget}) =>
-      _api.put('/groups/$id', {'name': name, 'description': description, 'monthlyBudget': monthlyBudget});
+  /// Trưởng nhóm / phó nhóm sửa tên, mô tả, ngân sách tháng / tuần, thời gian hoạt động.
+  Future<void> update(int id,
+          {required String name, String? description, required num monthlyBudget, num weeklyBudget = 0, DateTime? startDate, DateTime? endDate}) =>
+      _api.put('/groups/$id', {
+        'name': name,
+        'description': description,
+        'monthlyBudget': monthlyBudget,
+        'weeklyBudget': weeklyBudget,
+        'startDate': _date(startDate),
+        'endDate': _date(endDate),
+      });
+
+  Future<void> updateAvatar(int id, XFile image) => _api.multipart('POST', '/groups/$id/avatar', {}, image: image);
+  Future<void> setCoAdmin(int id, int userId, bool value) => _api.put('/groups/$id/members/$userId/coadmin', {'isCoAdmin': value});
+  Future<void> setCategoryBudgets(int id, List<({String category, double limit})> items) =>
+      _api.put('/groups/$id/category-budgets', [for (final i in items) {'category': i.category, 'monthlyLimit': i.limit}]);
+
+  Future<Paged<GroupActivityItem>> activities(int id, {int page = 1}) async =>
+      Paged.fromJson(await _api.get('/groups/$id/activities', query: {'page': page, 'pageSize': 20}), GroupActivityItem.fromJson);
+
+  // ---------- Thu chi tự ghi ----------
+  Future<Paged<GroupExpense>> expenses(int id, {required int month, required int year, int page = 1}) async => Paged.fromJson(
+      await _api.get('/groups/$id/expenses', query: {'month': month, 'year': year, 'page': page, 'pageSize': 10}), GroupExpense.fromJson);
+
+  /// [shares]: (userId, value). value là số tiền / % / số phần tùy [splitMode]; chia đều thì bỏ qua.
+  Map<String, dynamic> _expenseBody(String type, String title, num amount, String category, int paidById, DateTime date,
+          String splitMode, String? note, List<(int, num)> shares) =>
+      {
+        'type': type,
+        'title': title,
+        'amount': amount,
+        'category': category,
+        'paidById': paidById,
+        'date': _date(date),
+        'splitMode': splitMode,
+        'note': note,
+        'shares': [for (final s in shares) {'userId': s.$1, 'value': s.$2}],
+      };
+
+  Future<void> saveExpense(int groupId,
+          {int? id,
+          required String type,
+          required String title,
+          required num amount,
+          required String category,
+          required int paidById,
+          required DateTime date,
+          required String splitMode,
+          String? note,
+          required List<(int, num)> shares}) =>
+      id == null
+          ? _api.post('/groups/$groupId/expenses', _expenseBody(type, title, amount, category, paidById, date, splitMode, note, shares))
+          : _api.put('/groups/$groupId/expenses/$id', _expenseBody(type, title, amount, category, paidById, date, splitMode, note, shares));
+
+  Future<void> deleteExpense(int groupId, int id) => _api.delete('/groups/$groupId/expenses/$id');
+
+  // ---------- Công nợ ----------
+  Future<GroupDebts> debts(int id) async => GroupDebts.fromJson(await _api.get('/groups/$id/debts'));
+
+  /// [fromUserId] null: mình là người trả. Mình là người nhận thì điền người đã trả mình.
+  Future<String> settle(int id, {int? fromUserId, required int toUserId, required num amount, String? note}) async =>
+      (await _api.post('/groups/$id/debts/settlements', {'fromUserId': fromUserId, 'toUserId': toUserId, 'amount': amount, 'note': note}))['message'];
+  Future<void> confirmSettlement(int id, int settlementId) => _api.post('/groups/$id/debts/settlements/$settlementId/confirm');
+  Future<void> deleteSettlement(int id, int settlementId) => _api.delete('/groups/$id/debts/settlements/$settlementId');
+
+  /// Đường dẫn tạm (5 phút) để mở báo cáo Excel / PDF trong tab mới.
+  Future<({String excel, String pdf})> reportLinks(int id, {required int month, required int year}) async {
+    final j = await _api.post('/groups/$id/report-link?month=$month&year=$year');
+    return (excel: j['csvUrl'] as String, pdf: j['pdfUrl'] as String);
+  }
 
   /// Đơn hàng của nhóm trong tháng, mới nhất trước, 10 đơn mỗi trang.
   Future<Paged<Order>> orders(int id, {required int month, required int year, int page = 1}) async => Paged.fromJson(

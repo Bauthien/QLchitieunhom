@@ -21,6 +21,10 @@ public record ResetPasswordRequest(
 public record ChangePasswordRequest(
     string? CurrentPassword,
     [Required, MinLength(6, ErrorMessage = "Mật khẩu tối thiểu 6 ký tự")] string NewPassword);
+public record ChangeEmailRequest([Required, EmailAddress(ErrorMessage = "Email không hợp lệ")] string NewEmail, string? Password);
+public record ConfirmEmailChangeRequest([Required] string Otp);
+/// <summary>Confirm: gõ chữ XÓA để xác nhận.</summary>
+public record DeleteAccountRequest(string? Password, string? Confirm);
 public record UpdateProfileRequest([Required] string FullName, string? Phone, string? Address);
 
 public record UserDto(int Id, string FullName, string Email, string? Phone, string? Address, string? AvatarUrl,

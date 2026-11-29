@@ -11,6 +11,12 @@ public class Group
     public decimal MonthlyBudget { get; set; }
     /// <summary>Số dư quỹ chung của nhóm (thành viên nạp vào, đơn "Thanh toán bằng quỹ nhóm" trừ ra).</summary>
     public decimal FundBalance { get; set; }
+    /// <summary>Ngân sách mỗi tuần (0 = không đặt).</summary>
+    public decimal WeeklyBudget { get; set; }
+    public string? AvatarUrl { get; set; }
+    /// <summary>Thời gian hoạt động của nhóm (VD: chuyến du lịch 3 ngày). Không bắt buộc.</summary>
+    public DateTime? StartDate { get; set; }
+    public DateTime? EndDate { get; set; }
     public int OwnerId { get; set; }
     public User? Owner { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.Now;
@@ -27,6 +33,8 @@ public class GroupMember
     public int UserId { get; set; }
     public User? User { get; set; }
     public DateTime JoinedAt { get; set; } = DateTime.Now;
+    /// <summary>Phó nhóm: được sửa nhóm, ngân sách, thêm / xóa thành viên, sửa khoản chi của người khác.</summary>
+    public bool IsCoAdmin { get; set; }
 }
 
 public static class FundTxType

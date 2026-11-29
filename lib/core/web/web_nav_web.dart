@@ -11,3 +11,6 @@ String takeUrlFragment() {
   web.window.sessionStorage.removeItem('zalo_result');
   return saved;
 }
+
+/// Mở địa chỉ trong tab mới (báo cáo Excel / PDF).
+void openInNewTab(String url) => web.window.open(url, '_blank');

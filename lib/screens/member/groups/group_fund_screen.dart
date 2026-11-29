@@ -237,17 +237,17 @@ class FundSummaryCard extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              const CircleAvatar(backgroundColor: AppColors.primarySoft, child: Icon(Icons.savings_rounded, color: AppColors.primaryDark)),
+              CircleAvatar(backgroundColor: AppColors.primarySoft, child: Icon(Icons.savings_rounded, color: AppColors.primaryDark)),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Quỹ nhóm', style: TextStyle(color: AppColors.textSecondary)),
-                  Text(Fmt.money(balance), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.navy)),
+                  Text('Quỹ nhóm', style: TextStyle(color: AppColors.textSecondary)),
+                  Text(Fmt.money(balance), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.navy)),
                 ]),
               ),
               if (onTopUp != null)
                 FilledButton.icon(onPressed: onTopUp, icon: const Icon(Icons.add_rounded), label: const Text('Nạp quỹ')),
-              if (onOpen != null) const Icon(Icons.chevron_right_rounded, color: AppColors.textHint),
+              if (onOpen != null) Icon(Icons.chevron_right_rounded, color: AppColors.textHint),
             ]),
             if (target > 0) ...[
               const SizedBox(height: 14),
@@ -397,7 +397,7 @@ class _TopUpScreenState extends State<_TopUpScreen> {
     Widget row(String label, String value, {bool copy = false}) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(children: [
-            SizedBox(width: 120, child: Text(label, style: const TextStyle(color: AppColors.textSecondary))),
+            SizedBox(width: 120, child: Text(label, style: TextStyle(color: AppColors.textSecondary))),
             Expanded(child: Text(value, style: const TextStyle(fontWeight: FontWeight.w700))),
             if (copy)
               IconButton(
@@ -420,7 +420,7 @@ class _TopUpScreenState extends State<_TopUpScreen> {
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Column(children: [
-                const Text('Quét mã bằng ứng dụng ngân hàng', style: TextStyle(color: AppColors.textSecondary)),
+                Text('Quét mã bằng ứng dụng ngân hàng', style: TextStyle(color: AppColors.textSecondary)),
                 const SizedBox(height: 16),
                 Container(
                   padding: const EdgeInsets.all(12),
@@ -463,7 +463,7 @@ class _TopUpScreenState extends State<_TopUpScreen> {
             child: const Text('Hủy lệnh nạp'),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Đây là môi trường demo: nút "Giả lập" thay cho bước ngân hàng báo đã nhận tiền. Lệnh nạp chưa chuyển vẫn nằm trong Lịch sử quỹ.',
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.textHint, fontSize: 12),

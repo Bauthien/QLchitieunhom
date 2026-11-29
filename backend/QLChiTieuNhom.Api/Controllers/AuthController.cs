@@ -170,6 +170,88 @@ public class AuthController(AppDbContext db, TokenService tokens, EmailService e
         return Ok(UserDto.From(user));
     }
 
+    /// <summary>
+    /// Đổi email bước 1: gửi OTP tới EMAIL MỚI (chứng minh email đó là của mình).
+    /// Cần mật khẩu hiện tại. Tài khoản Google / Zalo chưa có mật khẩu thì đặt mật khẩu trước.
+    /// </summary>
+    [Authorize]
+    [HttpPost("me/email")]
+    public async Task<IActionResult> RequestEmailChange(ChangeEmailRequest req)
+    {
+        var user = await db.Users.FindAsync(User.GetUserId());
+        if (user == null) return Unauthorized();
+        if (user.PasswordHash == null) return BadRequest(new { message = "Hãy đặt mật khẩu cho tài khoản trước khi đổi email" });
+        if (req.Password == null || !BCrypt.Net.BCrypt.Verify(req.Password, user.PasswordHash))
+            return BadRequest(new { message = "Mật khẩu không đúng" });
+        var mail = req.NewEmail.Trim().ToLower();
+        if (mail == user.Email) return BadRequest(new { message = "Email mới trùng email hiện tại" });
+        if (await db.Users.AnyAsync(u => u.Email == mail)) return Conflict(new { message = "Email này đã được dùng cho tài khoản khác" });
+        user.PendingEmail = mail;
+        var devOtp = await IssueOtpAsync(user, "email", mail);
+        return Ok(new { message = $"Đã gửi mã OTP tới {mail}", devOtp });
+    }
+
+    /// <summary>Đổi email bước 2: nhập OTP nhận ở email mới.</summary>
+    [Authorize]
+    [HttpPost("me/email/confirm")]
+    public async Task<IActionResult> ConfirmEmailChange(ConfirmEmailChangeRequest req)
+    {
+        var user = await db.Users.FindAsync(User.GetUserId());
+        if (user == null) return Unauthorized();
+        if (user.PendingEmail == null || !CheckOtp(user, req.Otp, "email")) return BadRequest(new { message = "Mã OTP không đúng hoặc đã hết hạn" });
+        if (await db.Users.AnyAsync(u => u.Email == user.PendingEmail && u.Id != user.Id))
+            return Conflict(new { message = "Email này vừa được dùng cho tài khoản khác" });
+        user.Email = user.PendingEmail;
+        user.PendingEmail = null;
+        user.IsEmailVerified = true;
+        ClearOtp(user);
+        await db.SaveChangesAsync();
+        return Ok(UserDto.From(user));
+    }
+
+    /// <summary>
+    /// Tự xóa tài khoản. Cần mật khẩu (nếu có) và gõ "XÓA".
+    /// Đang làm trưởng nhóm thì phải xóa nhóm trước. Đã có đơn hàng / giao dịch thì ẩn danh thông tin
+    /// (giữ lịch sử mua bán, chi tiêu của nhóm), chưa có gì thì xóa hẳn.
+    /// </summary>
+    [Authorize]
+    [HttpDelete("me")]
+    public async Task<IActionResult> DeleteAccount(DeleteAccountRequest req)
+    {
+        var uid = User.GetUserId();
+        var user = await db.Users.FindAsync(uid);
+        if (user == null) return Unauthorized();
+        if (user.Role == Roles.Admin) return BadRequest(new { message = "Tài khoản Admin không tự xóa được" });
+        if (user.PasswordHash != null && (req.Password == null || !BCrypt.Net.BCrypt.Verify(req.Password, user.PasswordHash)))
+            return BadRequest(new { message = "Mật khẩu không đúng" });
+        if ((req.Confirm ?? "").Trim().ToUpper() is not ("XÓA" or "XOA")) return BadRequest(new { message = "Hãy gõ chữ XÓA để xác nhận" });
+        var owned = await db.Groups.Where(g => g.OwnerId == uid).Select(g => g.Name).ToListAsync();
+        if (owned.Count > 0) return BadRequest(new { message = $"Bạn đang là trưởng nhóm: {string.Join(", ", owned)}. Hãy xóa nhóm trước khi xóa tài khoản" });
+
+        var hasHistory = await db.Orders.AnyAsync(o => o.UserId == uid) || await db.GroupFundTransactions.AnyAsync(t => t.UserId == uid)
+                         || await db.GroupExpenses.AnyAsync(e => e.PaidById == uid) || await db.GroupExpenseShares.AnyAsync(s => s.UserId == uid)
+                         || await db.Settlements.AnyAsync(s => s.FromUserId == uid || s.ToUserId == uid);
+        db.Friendships.RemoveRange(db.Friendships.Where(f => f.RequesterId == uid || f.AddresseeId == uid));
+        db.GroupMembers.RemoveRange(db.GroupMembers.Where(m => m.UserId == uid));
+        db.CartItems.RemoveRange(db.CartItems.Where(c => c.UserId == uid));
+        files.Delete(user.AvatarUrl);
+        if (hasHistory)
+        {
+            user.FullName = "Người dùng đã xóa";
+            user.Email = $"deleted_{uid}_{DateTime.Now:yyyyMMddHHmmss}@deleted.local";
+            user.Phone = null; user.Address = null; user.AvatarUrl = null; user.PasswordHash = null; user.PendingEmail = null;
+            user.Provider = "deleted";
+            user.IsLocked = true;
+            ClearOtp(user);
+        }
+        else
+        {
+            db.Users.Remove(user);
+        }
+        await db.SaveChangesAsync();
+        return Ok(new { message = "Đã xóa tài khoản" });
+    }
+
     /// <summary>Đổi ảnh đại diện: lưu ảnh mới vào wwwroot/uploads/avatars rồi xóa ảnh cũ (nếu là ảnh đã upload).</summary>
     [Authorize]
     [HttpPost("me/avatar")]
@@ -187,14 +269,14 @@ public class AuthController(AppDbContext db, TokenService tokens, EmailService e
 
     // ===== OTP helpers =====
     /// <summary>Tạo OTP 6 số, lưu DB, gửi email. Trả về OTP nếu đang ở chế độ demo (chưa cấu hình SMTP).</summary>
-    private async Task<string?> IssueOtpAsync(User user, string purpose)
+    private async Task<string?> IssueOtpAsync(User user, string purpose, string? toEmail = null)
     {
         var otp = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
         user.OtpCode = otp;
         user.OtpPurpose = purpose;
         user.OtpExpiresAt = DateTime.Now.AddMinutes(10);
         await db.SaveChangesAsync();
-        await email.SendOtpAsync(user.Email, otp, purpose);
+        await email.SendOtpAsync(toEmail ?? user.Email, otp, purpose);
         return email.IsConfigured ? null : otp;
     }
 

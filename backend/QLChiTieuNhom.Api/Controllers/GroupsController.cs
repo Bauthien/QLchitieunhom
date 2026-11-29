@@ -10,13 +10,16 @@ using QLChiTieuNhom.Api.Services;
 namespace QLChiTieuNhom.Api.Controllers;
 
 /// <summary>
-/// [MEMBER] Nhóm chi tiêu: tạo nhóm, tham gia bằng mã mời, xem thống kê chi tiêu nhóm.
-/// Chi tiêu nhóm = tổng các đơn hàng (không bị hủy) được đặt cho nhóm.
+/// [MEMBER] Nhóm chi tiêu: tạo nhóm, tham gia bằng mã mời / được bạn thêm vào, thống kê chi tiêu,
+/// phó nhóm, ảnh nhóm, thời gian hoạt động, ngân sách tháng / tuần / danh mục, nhật ký hoạt động.
+/// Chi tiêu nhóm = đơn hàng của nhóm (không hủy / trả hàng) + khoản chi tự ghi.
+/// Quyền: trưởng nhóm làm được tất cả; phó nhóm sửa nhóm, ngân sách, ảnh, thêm / xóa thành viên thường.
 /// </summary>
 [ApiController]
 [Route("api/groups")]
 [Authorize]
-public class GroupsController(AppDbContext db, RealtimeNotifier realtime) : ControllerBase
+public class GroupsController(AppDbContext db, RealtimeNotifier realtime, NotificationService notify,
+    FileStorageService files, GroupMoney money) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> MyGroups()
@@ -27,10 +30,13 @@ public class GroupsController(AppDbContext db, RealtimeNotifier realtime) : Cont
             .OrderByDescending(g => g.CreatedAt)
             .Select(g => new
             {
-                g.Id, g.Name, g.Description, g.InviteCode, g.MonthlyBudget, g.FundBalance, g.OwnerId,
+                g.Id, g.Name, g.Description, g.InviteCode, g.MonthlyBudget, g.FundBalance, g.OwnerId, g.AvatarUrl, g.StartDate, g.EndDate,
                 ownerName = g.Owner!.FullName,
                 memberCount = g.Members.Count,
-                spentThisMonth = g.Orders.Where(o => o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Returned && o.CreatedAt >= monthStart).Sum(o => (decimal?)o.TotalAmount) ?? 0,
+                spentThisMonth = (g.Orders.Where(o => o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Returned && o.CreatedAt >= monthStart)
+                                      .Sum(o => (decimal?)o.TotalAmount) ?? 0)
+                                 + (db.GroupExpenses.Where(e => e.GroupId == g.Id && e.Type == ExpenseType.Expense && e.Date >= monthStart)
+                                      .Sum(e => (decimal?)e.Amount) ?? 0),
                 isOwner = g.OwnerId == uid,
             }).ToListAsync();
         return Ok(list);
@@ -39,15 +45,22 @@ public class GroupsController(AppDbContext db, RealtimeNotifier realtime) : Cont
     [HttpPost]
     public async Task<IActionResult> Create(CreateGroupRequest req)
     {
-        if (req.MonthlyBudget < 0) return BadRequest(new { message = "Ngân sách không hợp lệ" });
+        var error = Validate(req.MonthlyBudget, req.WeeklyBudget, req.StartDate, req.EndDate);
+        if (error != null) return BadRequest(new { message = error });
         var uid = User.GetUserId();
         string code;
         do { code = Convert.ToHexString(Guid.NewGuid().ToByteArray())[..6]; }
         while (await db.Groups.AnyAsync(g => g.InviteCode == code));
 
-        var g = new Group { Name = req.Name.Trim(), Description = req.Description, MonthlyBudget = req.MonthlyBudget, OwnerId = uid, InviteCode = code };
+        var g = new Group
+        {
+            Name = req.Name.Trim(), Description = req.Description, MonthlyBudget = req.MonthlyBudget, WeeklyBudget = req.WeeklyBudget,
+            StartDate = req.StartDate?.Date, EndDate = req.EndDate?.Date, OwnerId = uid, InviteCode = code,
+        };
         g.Members.Add(new GroupMember { UserId = uid });
         db.Groups.Add(g);
+        await db.SaveChangesAsync();
+        GroupLog.Add(db, g.Id, uid, "đã tạo nhóm");
         await db.SaveChangesAsync();
         return Ok(new { g.Id, g.InviteCode });
     }
@@ -56,17 +69,20 @@ public class GroupsController(AppDbContext db, RealtimeNotifier realtime) : Cont
     public async Task<IActionResult> Join(JoinGroupRequest req)
     {
         var uid = User.GetUserId();
-        var g = await db.Groups.FirstOrDefaultAsync(x => x.InviteCode == req.InviteCode.Trim().ToUpper());
+        var g = await db.Groups.Include(x => x.Members).FirstOrDefaultAsync(x => x.InviteCode == req.InviteCode.Trim().ToUpper());
         if (g == null) return NotFound(new { message = "Mã mời không đúng" });
-        if (await db.GroupMembers.AnyAsync(m => m.GroupId == g.Id && m.UserId == uid))
-            return Conflict(new { message = "Bạn đã ở trong nhóm này" });
+        if (g.Members.Any(m => m.UserId == uid)) return Conflict(new { message = "Bạn đã ở trong nhóm này" });
         db.GroupMembers.Add(new GroupMember { GroupId = g.Id, UserId = uid });
+        GroupLog.Add(db, g.Id, uid, "đã tham gia nhóm bằng mã mời");
         await db.SaveChangesAsync();
+        var me = await db.Users.FindAsync(uid);
+        await notify.NotifyAsync(g.Members.Where(m => m.UserId != uid && (m.UserId == g.OwnerId || m.IsCoAdmin)).Select(m => m.UserId),
+            "group", $"{me!.FullName} đã tham gia nhóm {g.Name}", null, $"group:{g.Id}");
         await realtime.GroupChanged(g.Id, "members");
         return Ok(new { g.Id, g.Name });
     }
 
-    /// <summary>Chi tiết nhóm + thống kê chi tiêu (theo thành viên, theo danh mục, theo tháng).</summary>
+    /// <summary>Chi tiết nhóm + thống kê tháng: tổng chi, theo thành viên, theo danh mục, 6 tháng, ngân sách tháng / tuần / danh mục.</summary>
     [HttpGet("{id:int}")]
     public async Task<IActionResult> Detail(int id, int? month, int? year)
     {
@@ -74,82 +90,178 @@ public class GroupsController(AppDbContext db, RealtimeNotifier realtime) : Cont
         var g = await db.Groups.Include(x => x.Owner).Include(x => x.Members).ThenInclude(m => m.User)
             .FirstOrDefaultAsync(x => x.Id == id);
         if (g == null) return NotFound(new { message = "Không tìm thấy nhóm" });
-        if (g.Members.All(m => m.UserId != uid)) return Forbid();
+        var meMember = g.Members.FirstOrDefault(m => m.UserId == uid);
+        if (meMember == null) return Forbid();
 
-        var y = year ?? DateTime.Today.Year;
-        var mth = month ?? DateTime.Today.Month;
-        var start = new DateTime(y, mth, 1);
+        var start = new DateTime(year ?? DateTime.Today.Year, month ?? DateTime.Today.Month, 1);
         var end = start.AddMonths(1);
+        var memberIds = g.Members.Select(m => m.UserId).ToList();
 
         var orders = await db.Orders.Include(o => o.User).Include(o => o.Items)
             .Where(o => o.GroupId == id && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Returned && o.CreatedAt >= start && o.CreatedAt < end)
             .OrderByDescending(o => o.CreatedAt).AsSplitQuery().ToListAsync();
+        var expenses = await db.GroupExpenses.Include(e => e.Shares)
+            .Where(e => e.GroupId == id && e.Date >= start && e.Date < end).ToListAsync();
+        var spendExpenses = expenses.Where(e => e.Type == ExpenseType.Expense).ToList();
 
-        var productIds = orders.SelectMany(o => o.Items).Select(i => i.ProductId).Distinct().ToList();
-        var productCats = await db.Products.Where(p => productIds.Contains(p.Id))
-            .Select(p => new { p.Id, cat = p.Category!.Name }).ToDictionaryAsync(p => p.Id, p => p.cat);
+        var byCat = await money.SpendingByCategoryAsync(id, start, end);
+        var total = byCat.Values.Sum();
+        var share = memberIds.Count == 0 ? 0 : Math.Round(total / memberIds.Count);
 
-        var total = orders.Sum(o => o.TotalAmount);
-        var memberCount = g.Members.Count;
-        var share = memberCount == 0 ? 0 : Math.Round(total / memberCount);
-
-        var members = g.Members.Select(m =>
+        // Trong tháng: ai đã trả hộ bao nhiêu, phải chịu bao nhiêu (đơn trả bằng quỹ không tính cho ai)
+        var paid = new Dictionary<int, decimal>();
+        var owed = new Dictionary<int, decimal>();
+        void Add(Dictionary<int, decimal> d, int k, decimal v) => d[k] = d.GetValueOrDefault(k) + v;
+        foreach (var o in orders.Where(o => o.PaymentMethod != PaymentMethods.Fund))
         {
-            var paid = orders.Where(o => o.UserId == m.UserId).Sum(o => o.TotalAmount);
-            return new
-            {
-                m.UserId, name = m.User!.FullName, email = m.User.Email, m.JoinedAt,
-                isOwner = m.UserId == g.OwnerId,
-                paid,
-                orderCount = orders.Count(o => o.UserId == m.UserId),
-                balance = paid - share, // > 0: được nhận lại, < 0: cần đóng thêm
-            };
+            Add(paid, o.UserId, o.TotalAmount);
+            foreach (var (k, part) in GroupMoney.SplitEqual(o.TotalAmount, memberIds)) Add(owed, k, part);
+        }
+        foreach (var e in expenses)
+        {
+            var sign = e.Type == ExpenseType.Income ? -1 : 1;
+            Add(paid, e.PaidById, sign * e.Amount);
+            foreach (var s in e.Shares) Add(owed, s.UserId, sign * s.Amount);
+        }
+
+        var members = g.Members.Select(m => new
+        {
+            m.UserId, name = m.User!.FullName, email = m.User.Email, avatarUrl = m.User.AvatarUrl, m.JoinedAt,
+            isOwner = m.UserId == g.OwnerId, m.IsCoAdmin,
+            paid = paid.GetValueOrDefault(m.UserId),
+            orderCount = orders.Count(o => o.UserId == m.UserId) + spendExpenses.Count(e => e.PaidById == m.UserId),
+            balance = paid.GetValueOrDefault(m.UserId) - owed.GetValueOrDefault(m.UserId), // > 0: được nhận lại, < 0: cần đóng thêm
         }).OrderByDescending(x => x.paid).ToList();
 
-        var byCategory = orders.SelectMany(o => o.Items)
-            .GroupBy(i => productCats.GetValueOrDefault(i.ProductId, "Khác"))
-            .Select(x => new { category = x.Key, amount = x.Sum(i => i.UnitPrice * i.Quantity) })
-            .OrderByDescending(x => x.amount).ToList();
-
-        // Chi tiêu 6 tháng gần nhất (tính đến tháng đang xem) cho biểu đồ cột
+        // 6 tháng gần nhất (đơn hàng + khoản chi tự ghi)
         var from6 = start.AddMonths(-5);
-        var raw = await db.Orders.Where(o => o.GroupId == id && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Returned && o.CreatedAt >= from6 && o.CreatedAt < end)
+        var rawOrders = await db.Orders.Where(o => o.GroupId == id && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Returned && o.CreatedAt >= from6 && o.CreatedAt < end)
             .GroupBy(o => new { o.CreatedAt.Year, o.CreatedAt.Month })
             .Select(x => new { x.Key.Year, x.Key.Month, total = x.Sum(o => o.TotalAmount) }).ToListAsync();
+        var rawExp = await db.GroupExpenses.Where(e => e.GroupId == id && e.Type == ExpenseType.Expense && e.Date >= from6 && e.Date < end)
+            .GroupBy(e => new { e.Date.Year, e.Date.Month })
+            .Select(x => new { x.Key.Year, x.Key.Month, total = x.Sum(e => e.Amount) }).ToListAsync();
         var monthly = Enumerable.Range(0, 6).Select(i => from6.AddMonths(i)).Select(d => new
         {
             year = d.Year, month = d.Month,
-            total = raw.FirstOrDefault(r => r.Year == d.Year && r.Month == d.Month)?.total ?? 0,
+            total = (rawOrders.FirstOrDefault(r => r.Year == d.Year && r.Month == d.Month)?.total ?? 0)
+                    + (rawExp.FirstOrDefault(r => r.Year == d.Year && r.Month == d.Month)?.total ?? 0),
         });
+
+        // Tuần hiện tại (thứ Hai -> Chủ nhật)
+        var today = DateTime.Today;
+        var weekStart = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
+        var weekSpent = g.WeeklyBudget > 0 ? await money.TotalSpendingAsync(id, weekStart, weekStart.AddDays(7)) : 0;
+
+        var catBudgets = await db.GroupCategoryBudgets.Where(c => c.GroupId == id).OrderBy(c => c.Category).ToListAsync();
 
         return Ok(new
         {
-            g.Id, g.Name, g.Description, g.InviteCode, g.MonthlyBudget, g.FundBalance, g.OwnerId, ownerName = g.Owner!.FullName,
+            g.Id, g.Name, g.Description, g.InviteCode, g.MonthlyBudget, g.WeeklyBudget, g.FundBalance, g.OwnerId, g.AvatarUrl,
+            g.StartDate, g.EndDate, ownerName = g.Owner!.FullName,
             monthly,
             isOwner = g.OwnerId == uid,
-            month = mth, year = y,
+            canManage = g.OwnerId == uid || meMember.IsCoAdmin,
+            month = start.Month, year = start.Year,
             totalSpent = total,
+            totalIncome = expenses.Where(e => e.Type == ExpenseType.Income).Sum(e => e.Amount),
             sharePerMember = share,
+            weekSpent,
             members,
-            byCategory,
+            byCategory = byCat.Select(x => new { category = x.Key, amount = x.Value }).OrderByDescending(x => x.amount),
+            categoryBudgets = catBudgets.Select(c => new { c.Category, c.MonthlyLimit, spent = byCat.GetValueOrDefault(c.Category) }),
             orders = orders.Select(o => OrderDto.From(o, withItems: false)),
         });
     }
 
-    /// <summary>Trưởng nhóm sửa tên, mô tả, ngân sách tháng sau khi đã tạo nhóm.</summary>
+    /// <summary>Trưởng nhóm / phó nhóm sửa tên, mô tả, ngân sách tháng / tuần, thời gian hoạt động.</summary>
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(int id, UpdateGroupRequest req)
     {
         var g = await db.Groups.FindAsync(id);
         if (g == null) return NotFound(new { message = "Không tìm thấy nhóm" });
-        if (g.OwnerId != User.GetUserId()) return StatusCode(403, new { message = "Chỉ trưởng nhóm được sửa thông tin nhóm" });
-        if (req.MonthlyBudget < 0) return BadRequest(new { message = "Ngân sách không hợp lệ" });
+        if (!await CanManage(id)) return StatusCode(403, new { message = "Chỉ trưởng nhóm hoặc phó nhóm được sửa thông tin nhóm" });
+        var error = Validate(req.MonthlyBudget, req.WeeklyBudget, req.StartDate, req.EndDate);
+        if (error != null) return BadRequest(new { message = error });
+        var changes = new List<string>();
+        if (g.MonthlyBudget != req.MonthlyBudget) changes.Add($"ngân sách tháng {OrderMoney.Money(g.MonthlyBudget)} → {OrderMoney.Money(req.MonthlyBudget)}");
+        if (g.WeeklyBudget != req.WeeklyBudget) changes.Add($"ngân sách tuần → {OrderMoney.Money(req.WeeklyBudget)}");
+        if (g.Name != req.Name.Trim()) changes.Add($"tên nhóm → \"{req.Name.Trim()}\"");
         g.Name = req.Name.Trim();
         g.Description = string.IsNullOrWhiteSpace(req.Description) ? null : req.Description.Trim();
         g.MonthlyBudget = req.MonthlyBudget;
+        g.WeeklyBudget = req.WeeklyBudget;
+        g.StartDate = req.StartDate?.Date;
+        g.EndDate = req.EndDate?.Date;
+        GroupLog.Add(db, id, User.GetUserId(), changes.Count > 0 ? "đã sửa " + string.Join(", ", changes) : "đã sửa thông tin nhóm");
         await db.SaveChangesAsync();
         await realtime.GroupChanged(g.Id, "updated");
-        return Ok(new { g.Id, g.Name, g.Description, g.MonthlyBudget });
+        await money.CheckBudgetsAsync(id); // hạ ngân sách có thể làm vượt mốc
+        return Ok(new { g.Id, g.Name, g.Description, g.MonthlyBudget, g.WeeklyBudget, g.StartDate, g.EndDate });
+    }
+
+    /// <summary>Đổi ảnh nhóm (trưởng / phó nhóm).</summary>
+    [HttpPost("{id:int}/avatar")]
+    public async Task<IActionResult> UpdateAvatar(int id, IFormFile? image)
+    {
+        var g = await db.Groups.FindAsync(id);
+        if (g == null) return NotFound(new { message = "Không tìm thấy nhóm" });
+        if (!await CanManage(id)) return StatusCode(403, new { message = "Chỉ trưởng nhóm hoặc phó nhóm được đổi ảnh nhóm" });
+        if (image == null) return BadRequest(new { message = "Vui lòng chọn ảnh" });
+        var url = await files.SaveImageAsync(image, "groups");
+        files.Delete(g.AvatarUrl);
+        g.AvatarUrl = url;
+        GroupLog.Add(db, id, User.GetUserId(), "đã đổi ảnh nhóm");
+        await db.SaveChangesAsync();
+        await realtime.GroupChanged(id, "updated");
+        return Ok(new { g.AvatarUrl });
+    }
+
+    /// <summary>Ngân sách từng danh mục mỗi tháng (thay cả danh sách). Hạn mức 0 = bỏ.</summary>
+    [HttpPut("{id:int}/category-budgets")]
+    public async Task<IActionResult> SetCategoryBudgets(int id, List<CategoryBudgetItem> items)
+    {
+        if (!await CanManage(id)) return StatusCode(403, new { message = "Chỉ trưởng nhóm hoặc phó nhóm được đặt ngân sách" });
+        if (items.Any(i => i.MonthlyLimit < 0 || string.IsNullOrWhiteSpace(i.Category))) return BadRequest(new { message = "Ngân sách danh mục không hợp lệ" });
+        db.GroupCategoryBudgets.RemoveRange(db.GroupCategoryBudgets.Where(c => c.GroupId == id));
+        foreach (var i in items.Where(i => i.MonthlyLimit > 0).GroupBy(i => i.Category.Trim()).Select(x => x.Last()))
+            db.GroupCategoryBudgets.Add(new GroupCategoryBudget { GroupId = id, Category = i.Category.Trim(), MonthlyLimit = i.MonthlyLimit });
+        GroupLog.Add(db, id, User.GetUserId(), "đã cập nhật ngân sách theo danh mục");
+        await db.SaveChangesAsync();
+        await realtime.GroupChanged(id, "updated");
+        await money.CheckBudgetsAsync(id);
+        return Ok(new { message = "Đã lưu ngân sách danh mục" });
+    }
+
+    /// <summary>Trưởng nhóm phong / bỏ phó nhóm.</summary>
+    [HttpPut("{id:int}/members/{userId:int}/coadmin")]
+    public async Task<IActionResult> SetCoAdmin(int id, int userId, SetCoAdminRequest req)
+    {
+        var g = await db.Groups.FindAsync(id);
+        if (g == null) return NotFound(new { message = "Không tìm thấy nhóm" });
+        if (g.OwnerId != User.GetUserId()) return StatusCode(403, new { message = "Chỉ trưởng nhóm được chọn phó nhóm" });
+        var m = await db.GroupMembers.Include(x => x.User).FirstOrDefaultAsync(x => x.GroupId == id && x.UserId == userId);
+        if (m == null) return NotFound(new { message = "Thành viên không tồn tại" });
+        if (userId == g.OwnerId) return BadRequest(new { message = "Trưởng nhóm không cần làm phó nhóm" });
+        m.IsCoAdmin = req.IsCoAdmin;
+        GroupLog.Add(db, id, User.GetUserId(), req.IsCoAdmin ? $"đã chọn {m.User!.FullName} làm phó nhóm" : $"đã bỏ quyền phó nhóm của {m.User!.FullName}");
+        await db.SaveChangesAsync();
+        await notify.NotifyAsync(userId, "group", req.IsCoAdmin ? $"Bạn là phó nhóm {g.Name}" : $"Bạn không còn là phó nhóm {g.Name}", null, $"group:{id}");
+        await realtime.GroupChanged(id, "members");
+        return Ok(new { message = req.IsCoAdmin ? "Đã chọn làm phó nhóm" : "Đã bỏ quyền phó nhóm" });
+    }
+
+    /// <summary>Nhật ký hoạt động nhóm, mới nhất trước.</summary>
+    [HttpGet("{id:int}/activities")]
+    public async Task<IActionResult> Activities(int id, int page = 1, int pageSize = 20)
+    {
+        var uid = User.GetUserId();
+        if (!await db.GroupMembers.AnyAsync(m => m.GroupId == id && m.UserId == uid))
+            return StatusCode(403, new { message = "Bạn không ở trong nhóm này" });
+        var q = db.GroupActivities.Where(a => a.GroupId == id).OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
+            .Select(a => new { a.Id, a.UserId, userName = a.User != null ? a.User.FullName : "Hệ thống", avatarUrl = a.User != null ? a.User.AvatarUrl : null, a.Action, a.CreatedAt });
+        var paged = await q.ToPagedAsync(page, pageSize);
+        return Ok(paged);
     }
 
     /// <summary>Đơn hàng của nhóm trong tháng: mới nhất trước, có phân trang (mặc định 10 đơn/trang).</summary>
@@ -186,17 +298,18 @@ public class GroupsController(AppDbContext db, RealtimeNotifier realtime) : Cont
         var friendIds = await db.Friendships
             .Where(f => f.Status == FriendStatus.Accepted && (f.RequesterId == uid || f.AddresseeId == uid))
             .Select(f => f.RequesterId == uid ? f.AddresseeId : f.RequesterId).ToListAsync();
-        var notFriend = ids.Except(friendIds).ToList();
-        if (notFriend.Count > 0) return BadRequest(new { message = "Chỉ thêm được người đã là bạn bè của bạn" });
+        if (ids.Except(friendIds).Any()) return BadRequest(new { message = "Chỉ thêm được người đã là bạn bè của bạn" });
 
         var already = g.Members.Select(m => m.UserId).ToHashSet();
         var toAdd = await db.Users.Where(u => ids.Contains(u.Id) && !already.Contains(u.Id) && !u.IsLocked).ToListAsync();
         if (toAdd.Count == 0) return BadRequest(new { message = "Những người này đã ở trong nhóm" });
         foreach (var u in toAdd) g.Members.Add(new GroupMember { UserId = u.Id });
+        GroupLog.Add(db, id, uid, $"đã thêm {string.Join(", ", toAdd.Select(u => u.FullName))} vào nhóm");
         await db.SaveChangesAsync();
 
         var me = await db.Users.FindAsync(uid);
-        await realtime.AddedToGroup(toAdd.Select(u => u.Id), g.Id, g.Name, me!.FullName);
+        await notify.NotifyAsync(toAdd.Select(u => u.Id), "group", $"{me!.FullName} đã thêm bạn vào nhóm {g.Name}", null, $"group:{g.Id}");
+        await realtime.AddedToGroup(toAdd.Select(u => u.Id), g.Id, g.Name, me.FullName);
         await realtime.GroupChanged(g.Id, "members");
         return Ok(new { message = $"Đã thêm {string.Join(", ", toAdd.Select(u => u.FullName))} vào nhóm", added = toAdd.Count });
     }
@@ -211,22 +324,30 @@ public class GroupsController(AppDbContext db, RealtimeNotifier realtime) : Cont
         var m = await db.GroupMembers.FindAsync(id, uid);
         if (m == null) return NotFound(new { message = "Bạn không ở trong nhóm" });
         db.GroupMembers.Remove(m);
+        GroupLog.Add(db, id, uid, "đã rời nhóm");
         await db.SaveChangesAsync();
         await realtime.GroupChanged(id, "members");
         return Ok(new { message = "Đã rời nhóm" });
     }
 
+    /// <summary>Trưởng nhóm xóa được mọi thành viên; phó nhóm chỉ xóa được thành viên thường.</summary>
     [HttpDelete("{id:int}/members/{userId:int}")]
     public async Task<IActionResult> RemoveMember(int id, int userId)
     {
+        var uid = User.GetUserId();
         var g = await db.Groups.FindAsync(id);
         if (g == null) return NotFound(new { message = "Không tìm thấy nhóm" });
-        if (g.OwnerId != User.GetUserId()) return StatusCode(403, new { message = "Chỉ trưởng nhóm được xóa thành viên" });
+        var me = await db.GroupMembers.FindAsync(id, uid);
+        var isOwner = g.OwnerId == uid;
+        if (!isOwner && me?.IsCoAdmin != true) return StatusCode(403, new { message = "Chỉ trưởng nhóm hoặc phó nhóm được xóa thành viên" });
         if (userId == g.OwnerId) return BadRequest(new { message = "Không thể xóa trưởng nhóm" });
-        var m = await db.GroupMembers.FindAsync(id, userId);
+        var m = await db.GroupMembers.Include(x => x.User).FirstOrDefaultAsync(x => x.GroupId == id && x.UserId == userId);
         if (m == null) return NotFound(new { message = "Thành viên không tồn tại" });
+        if (!isOwner && m.IsCoAdmin) return StatusCode(403, new { message = "Phó nhóm không xóa được phó nhóm khác" });
         db.GroupMembers.Remove(m);
+        GroupLog.Add(db, id, uid, $"đã xóa {m.User!.FullName} khỏi nhóm");
         await db.SaveChangesAsync();
+        await notify.NotifyAsync(userId, "group", $"Bạn đã bị xóa khỏi nhóm {g.Name}");
         await realtime.GroupChanged(id, "members");
         return Ok(new { message = "Đã xóa thành viên khỏi nhóm" });
     }
@@ -237,8 +358,23 @@ public class GroupsController(AppDbContext db, RealtimeNotifier realtime) : Cont
         var g = await db.Groups.FindAsync(id);
         if (g == null) return NotFound(new { message = "Không tìm thấy nhóm" });
         if (g.OwnerId != User.GetUserId()) return StatusCode(403, new { message = "Chỉ trưởng nhóm được xóa nhóm" });
+        if (g.FundBalance > 0) return BadRequest(new { message = $"Quỹ nhóm còn {OrderMoney.Money(g.FundBalance)}, hãy dùng hết hoặc chia lại cho thành viên trước khi xóa nhóm" });
+        files.Delete(g.AvatarUrl);
         db.Groups.Remove(g);
         await db.SaveChangesAsync();
         return Ok(new { message = "Đã xóa nhóm" });
+    }
+
+    private async Task<bool> CanManage(int groupId)
+    {
+        var uid = User.GetUserId();
+        return await db.GroupMembers.AnyAsync(m => m.GroupId == groupId && m.UserId == uid && (m.IsCoAdmin || m.Group!.OwnerId == uid));
+    }
+
+    private static string? Validate(decimal monthly, decimal weekly, DateTime? start, DateTime? end)
+    {
+        if (monthly < 0 || weekly < 0) return "Ngân sách không hợp lệ";
+        if (start.HasValue && end.HasValue && end.Value.Date < start.Value.Date) return "Ngày kết thúc phải sau ngày bắt đầu";
+        return null;
     }
 }

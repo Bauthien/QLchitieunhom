@@ -44,7 +44,7 @@ class OrderStatusInfo {
       case 'Cancelled':
         return const OrderStatusInfo('Đã hủy', AppColors.danger, Icons.cancel_rounded);
       case 'Returned':
-        return const OrderStatusInfo('Đã trả hàng', AppColors.textSecondary, Icons.assignment_return_rounded);
+        return OrderStatusInfo('Đã trả hàng', AppColors.textSecondary, Icons.assignment_return_rounded);
     }
     return OrderStatusInfo(status, AppColors.textSecondary, Icons.help_outline);
   }

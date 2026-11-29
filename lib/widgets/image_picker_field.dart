@@ -69,7 +69,7 @@ class _ImagePickerFieldState extends State<ImagePickerField> {
               ? Image.memory(_bytes!, fit: BoxFit.cover)
               : hasCurrent
                   ? AppImage(url: widget.currentUrl)
-                  : const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                       Icon(Icons.add_photo_alternate_outlined, size: 44, color: AppColors.primary),
                       SizedBox(height: 8),
                       Text('Bấm để chọn ảnh', style: TextStyle(color: AppColors.primaryDark, fontWeight: FontWeight.w600)),

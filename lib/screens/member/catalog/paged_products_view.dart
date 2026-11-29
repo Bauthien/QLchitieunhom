@@ -52,7 +52,7 @@ class PagedProductsView extends StatelessWidget {
           child: ListView(padding: const EdgeInsets.all(16), children: [
             Row(children: [
               Expanded(
-                child: Text('${data.totalItems} sản phẩm', style: const TextStyle(color: AppColors.textSecondary)),
+                child: Text('${data.totalItems} sản phẩm', style: TextStyle(color: AppColors.textSecondary)),
               ),
               PopupMenuButton<String>(
                 initialValue: sort,

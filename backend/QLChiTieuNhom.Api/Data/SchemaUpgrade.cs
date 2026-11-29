@@ -62,6 +62,140 @@ public static class SchemaUpgrade
             CREATE INDEX [IX_Friendships_AddresseeId] ON [Friendships]([AddresseeId]);
         END
         """,
+        // Đợt 4: thu chi tự ghi, chia tiền, công nợ, ngân sách danh mục, nhật ký, thông báo, phó nhóm, ảnh nhóm, đổi email
+        "IF COL_LENGTH('Groups','WeeklyBudget') IS NULL ALTER TABLE [Groups] ADD [WeeklyBudget] decimal(18,0) NOT NULL CONSTRAINT [DF_Groups_WeeklyBudget] DEFAULT 0",
+        "IF COL_LENGTH('Groups','AvatarUrl') IS NULL ALTER TABLE [Groups] ADD [AvatarUrl] nvarchar(max) NULL",
+        "IF COL_LENGTH('Groups','StartDate') IS NULL ALTER TABLE [Groups] ADD [StartDate] datetime2 NULL",
+        "IF COL_LENGTH('Groups','EndDate') IS NULL ALTER TABLE [Groups] ADD [EndDate] datetime2 NULL",
+        "IF COL_LENGTH('GroupMembers','IsCoAdmin') IS NULL ALTER TABLE [GroupMembers] ADD [IsCoAdmin] bit NOT NULL CONSTRAINT [DF_GroupMembers_IsCoAdmin] DEFAULT 0",
+        "IF COL_LENGTH('Users','PendingEmail') IS NULL ALTER TABLE [Users] ADD [PendingEmail] nvarchar(150) NULL",
+        """
+        IF OBJECT_ID('GroupExpenses') IS NULL
+        BEGIN
+            CREATE TABLE [GroupExpenses] (
+                [Id] int NOT NULL IDENTITY,
+                [GroupId] int NOT NULL,
+                [Type] nvarchar(20) NOT NULL,
+                [Title] nvarchar(200) NOT NULL,
+                [Amount] decimal(18,0) NOT NULL,
+                [Category] nvarchar(100) NOT NULL,
+                [PaidById] int NOT NULL,
+                [Date] datetime2 NOT NULL,
+                [SplitMode] nvarchar(20) NOT NULL,
+                [Note] nvarchar(500) NULL,
+                [CreatedById] int NOT NULL,
+                [CreatedAt] datetime2 NOT NULL,
+                CONSTRAINT [PK_GroupExpenses] PRIMARY KEY ([Id]),
+                CONSTRAINT [FK_GroupExpenses_Groups_GroupId] FOREIGN KEY ([GroupId]) REFERENCES [Groups] ([Id]) ON DELETE CASCADE,
+                CONSTRAINT [FK_GroupExpenses_Users_PaidById] FOREIGN KEY ([PaidById]) REFERENCES [Users] ([Id]) ON DELETE NO ACTION
+            );
+            CREATE INDEX [IX_GroupExpenses_GroupId_Date] ON [GroupExpenses] ([GroupId], [Date]);
+            CREATE INDEX [IX_GroupExpenses_PaidById] ON [GroupExpenses] ([PaidById]);
+        END
+        """,
+        """
+        IF OBJECT_ID('GroupExpenseShares') IS NULL
+        BEGIN
+            CREATE TABLE [GroupExpenseShares] (
+                [Id] int NOT NULL IDENTITY,
+                [ExpenseId] int NOT NULL,
+                [UserId] int NOT NULL,
+                [Value] decimal(18,2) NOT NULL,
+                [Amount] decimal(18,0) NOT NULL,
+                CONSTRAINT [PK_GroupExpenseShares] PRIMARY KEY ([Id]),
+                CONSTRAINT [FK_GroupExpenseShares_GroupExpenses_ExpenseId] FOREIGN KEY ([ExpenseId]) REFERENCES [GroupExpenses] ([Id]) ON DELETE CASCADE,
+                CONSTRAINT [FK_GroupExpenseShares_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE NO ACTION
+            );
+            CREATE INDEX [IX_GroupExpenseShares_ExpenseId] ON [GroupExpenseShares] ([ExpenseId]);
+            CREATE INDEX [IX_GroupExpenseShares_UserId] ON [GroupExpenseShares] ([UserId]);
+        END
+        """,
+        """
+        IF OBJECT_ID('Settlements') IS NULL
+        BEGIN
+            CREATE TABLE [Settlements] (
+                [Id] int NOT NULL IDENTITY,
+                [GroupId] int NOT NULL,
+                [FromUserId] int NOT NULL,
+                [ToUserId] int NOT NULL,
+                [Amount] decimal(18,0) NOT NULL,
+                [Note] nvarchar(300) NULL,
+                [Status] nvarchar(20) NOT NULL,
+                [CreatedAt] datetime2 NOT NULL,
+                [ConfirmedAt] datetime2 NULL,
+                CONSTRAINT [PK_Settlements] PRIMARY KEY ([Id]),
+                CONSTRAINT [FK_Settlements_Groups_GroupId] FOREIGN KEY ([GroupId]) REFERENCES [Groups] ([Id]) ON DELETE CASCADE,
+                CONSTRAINT [FK_Settlements_Users_FromUserId] FOREIGN KEY ([FromUserId]) REFERENCES [Users] ([Id]) ON DELETE NO ACTION,
+                CONSTRAINT [FK_Settlements_Users_ToUserId] FOREIGN KEY ([ToUserId]) REFERENCES [Users] ([Id]) ON DELETE NO ACTION
+            );
+            CREATE INDEX [IX_Settlements_FromUserId] ON [Settlements] ([FromUserId]);
+            CREATE INDEX [IX_Settlements_GroupId] ON [Settlements] ([GroupId]);
+            CREATE INDEX [IX_Settlements_ToUserId] ON [Settlements] ([ToUserId]);
+        END
+        """,
+        """
+        IF OBJECT_ID('GroupCategoryBudgets') IS NULL
+        BEGIN
+            CREATE TABLE [GroupCategoryBudgets] (
+                [Id] int NOT NULL IDENTITY,
+                [GroupId] int NOT NULL,
+                [Category] nvarchar(100) NOT NULL,
+                [MonthlyLimit] decimal(18,0) NOT NULL,
+                CONSTRAINT [PK_GroupCategoryBudgets] PRIMARY KEY ([Id]),
+                CONSTRAINT [FK_GroupCategoryBudgets_Groups_GroupId] FOREIGN KEY ([GroupId]) REFERENCES [Groups] ([Id]) ON DELETE CASCADE
+            );
+            CREATE UNIQUE INDEX [IX_GroupCategoryBudgets_GroupId_Category] ON [GroupCategoryBudgets] ([GroupId], [Category]);
+        END
+        """,
+        """
+        IF OBJECT_ID('GroupBudgetAlerts') IS NULL
+        BEGIN
+            CREATE TABLE [GroupBudgetAlerts] (
+                [Id] int NOT NULL IDENTITY,
+                [GroupId] int NOT NULL,
+                [Key] nvarchar(150) NOT NULL,
+                [CreatedAt] datetime2 NOT NULL,
+                CONSTRAINT [PK_GroupBudgetAlerts] PRIMARY KEY ([Id]),
+                CONSTRAINT [FK_GroupBudgetAlerts_Groups_GroupId] FOREIGN KEY ([GroupId]) REFERENCES [Groups] ([Id]) ON DELETE CASCADE
+            );
+            CREATE UNIQUE INDEX [IX_GroupBudgetAlerts_GroupId_Key] ON [GroupBudgetAlerts] ([GroupId], [Key]);
+        END
+        """,
+        """
+        IF OBJECT_ID('GroupActivities') IS NULL
+        BEGIN
+            CREATE TABLE [GroupActivities] (
+                [Id] int NOT NULL IDENTITY,
+                [GroupId] int NOT NULL,
+                [UserId] int NULL,
+                [Action] nvarchar(500) NOT NULL,
+                [CreatedAt] datetime2 NOT NULL,
+                CONSTRAINT [PK_GroupActivities] PRIMARY KEY ([Id]),
+                CONSTRAINT [FK_GroupActivities_Groups_GroupId] FOREIGN KEY ([GroupId]) REFERENCES [Groups] ([Id]) ON DELETE CASCADE,
+                CONSTRAINT [FK_GroupActivities_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE SET NULL
+            );
+            CREATE INDEX [IX_GroupActivities_GroupId_CreatedAt] ON [GroupActivities] ([GroupId], [CreatedAt]);
+            CREATE INDEX [IX_GroupActivities_UserId] ON [GroupActivities] ([UserId]);
+        END
+        """,
+        """
+        IF OBJECT_ID('Notifications') IS NULL
+        BEGIN
+            CREATE TABLE [Notifications] (
+                [Id] int NOT NULL IDENTITY,
+                [UserId] int NOT NULL,
+                [Type] nvarchar(20) NOT NULL,
+                [Title] nvarchar(200) NOT NULL,
+                [Body] nvarchar(500) NULL,
+                [Link] nvarchar(100) NULL,
+                [IsRead] bit NOT NULL,
+                [CreatedAt] datetime2 NOT NULL,
+                CONSTRAINT [PK_Notifications] PRIMARY KEY ([Id]),
+                CONSTRAINT [FK_Notifications_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE CASCADE
+            );
+            CREATE INDEX [IX_Notifications_UserId_IsRead_CreatedAt] ON [Notifications] ([UserId], [IsRead], [CreatedAt]);
+        END
+        """,
     ];
 
     public static async Task RunAsync(AppDbContext db)

@@ -46,6 +46,14 @@ class _MemberShellState extends State<MemberShell> {
     // Realtime: shop xử lý đơn của mình (xác nhận, giao, duyệt trả hàng, hoàn tiền) thì báo ngay
     _realtime = RealtimeService.instance.events.listen((e) {
       if (!mounted) return;
+      // Cảnh báo ngân sách, khoản chi mới, trả nợ, nạp quỹ: hiện ngay (đơn hàng / bạn bè có thông báo riêng bên dưới)
+      if (e.isNotification && const ['budget', 'expense', 'settlement', 'fund'].contains(e.action)) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(e.name ?? ''),
+          backgroundColor: e.action == 'budget' ? AppColors.danger : AppColors.navy,
+        ));
+        return;
+      }
       final me = context.read<AuthProvider>().user?.id;
       // Bạn bè gửi lời mời / đồng ý kết bạn, hoặc thêm mình vào nhóm
       if ((e.isFriend && e.toUserId == me && (e.action == 'request' || e.action == 'accepted')) || (e.isGroup && e.action == 'added')) {

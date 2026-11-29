@@ -166,7 +166,7 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 4),
           PrimaryButton(label: 'Đăng nhập', icon: Icons.login_rounded, loading: _loading, onPressed: _login),
           const SizedBox(height: 18),
-          const Row(children: [
+          Row(children: [
             Expanded(child: Divider()),
             Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: Text('hoặc', style: TextStyle(color: AppColors.textSecondary))),
             Expanded(child: Divider()),
@@ -197,7 +197,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           const SizedBox(height: 18),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            const Text('Chưa có tài khoản?', style: TextStyle(color: AppColors.textSecondary)),
+            Text('Chưa có tài khoản?', style: TextStyle(color: AppColors.textSecondary)),
             TextButton(
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterScreen())),
               child: const Text('Đăng ký ngay', style: TextStyle(fontWeight: FontWeight.w700)),
@@ -209,7 +209,7 @@ class _LoginScreenState extends State<LoginScreen> {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(12)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Tài khoản demo (bấm để điền):', style: TextStyle(fontSize: 12, color: AppColors.navy, fontWeight: FontWeight.w600)),
+              Text('Tài khoản demo (bấm để điền):', style: TextStyle(fontSize: 12, color: AppColors.navy, fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 ActionChip(

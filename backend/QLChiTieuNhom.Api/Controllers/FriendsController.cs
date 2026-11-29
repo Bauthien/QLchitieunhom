@@ -17,7 +17,7 @@ public record FriendRequestBody(int UserId);
 [ApiController]
 [Route("api/friends")]
 [Authorize]
-public class FriendsController(AppDbContext db, RealtimeNotifier realtime) : ControllerBase
+public class FriendsController(AppDbContext db, RealtimeNotifier realtime, NotificationService notify) : ControllerBase
 {
     /// <summary>Bạn bè + lời mời đã nhận + lời mời đã gửi.</summary>
     [HttpGet]
@@ -93,12 +93,14 @@ public class FriendsController(AppDbContext db, RealtimeNotifier realtime) : Con
             existing.RespondedAt = DateTime.Now;
             await db.SaveChangesAsync();
             await realtime.FriendChanged(uid, req.UserId, "accepted", me!.FullName);
+            await notify.NotifyAsync(req.UserId, "friend", $"{me.FullName} đã đồng ý kết bạn", null, "friends");
             return Ok(new { message = $"Bạn và {target.FullName} đã là bạn bè", status = FriendStatus.Accepted });
         }
 
         db.Friendships.Add(new Friendship { RequesterId = uid, AddresseeId = req.UserId });
         await db.SaveChangesAsync();
         await realtime.FriendChanged(uid, req.UserId, "request", me!.FullName);
+        await notify.NotifyAsync(req.UserId, "friend", $"{me.FullName} gửi lời mời kết bạn", null, "friends:requests");
         return Ok(new { message = $"Đã gửi lời mời kết bạn tới {target.FullName}", status = FriendStatus.Pending });
     }
 
@@ -113,6 +115,7 @@ public class FriendsController(AppDbContext db, RealtimeNotifier realtime) : Con
         await db.SaveChangesAsync();
         var me = await db.Users.FindAsync(uid);
         await realtime.FriendChanged(uid, f.RequesterId, "accepted", me!.FullName);
+        await notify.NotifyAsync(f.RequesterId, "friend", $"{me.FullName} đã đồng ý kết bạn", null, "friends");
         return Ok(new { message = "Đã đồng ý kết bạn" });
     }
 

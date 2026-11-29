@@ -13,7 +13,7 @@ namespace QLChiTieuNhom.Api.Controllers;
 [ApiController]
 [Route("api/admin/orders")]
 [Authorize(Roles = Roles.Admin)]
-public class AdminOrdersController(AppDbContext db, RealtimeNotifier realtime) : ControllerBase
+public class AdminOrdersController(AppDbContext db, RealtimeNotifier realtime, NotificationService notify) : ControllerBase
 {
     // Luồng trạng thái hợp lệ. Admin chỉ hủy được đơn đang chờ xác nhận;
     // đơn đã xác nhận thì khách tự hủy (có lý do), đơn đang giao không hủy được.
@@ -94,6 +94,13 @@ public class AdminOrdersController(AppDbContext db, RealtimeNotifier realtime) :
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         await realtime.OrderChanged(order, req.Status == OrderStatus.Cancelled ? "cancelled" : "status");
+        var label = req.Status switch
+        {
+            OrderStatus.Confirmed => "đã được xác nhận", OrderStatus.Shipping => "đang được giao",
+            OrderStatus.Completed => "đã giao thành công", _ => "đã bị shop hủy",
+        };
+        await notify.NotifyAsync(order.UserId, "order", $"Đơn {order.Code} {label}",
+            req.Status == OrderStatus.Cancelled ? $"Lý do: {order.CancelReason}" : null, $"order:{order.Id}");
         return Ok(OrderDto.From(order));
     }
 
@@ -123,6 +130,9 @@ public class AdminOrdersController(AppDbContext db, RealtimeNotifier realtime) :
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         await realtime.OrderChanged(order, req.Approve ? "return-approved" : "return-rejected");
+        await notify.NotifyAsync(order.UserId, "order",
+            req.Approve ? $"Shop đã chấp nhận trả hàng đơn {order.Code}" : $"Shop từ chối trả hàng đơn {order.Code}",
+            order.ReturnNote, $"order:{order.Id}");
         return Ok(OrderDto.From(order));
     }
 
@@ -138,6 +148,7 @@ public class AdminOrdersController(AppDbContext db, RealtimeNotifier realtime) :
         order.UpdatedAt = DateTime.Now;
         await db.SaveChangesAsync();
         await realtime.OrderChanged(order, "refunded");
+        await notify.NotifyAsync(order.UserId, "order", $"Shop đã hoàn {OrderMoney.Money(order.RefundAmount ?? order.TotalAmount)} cho đơn {order.Code}", null, $"order:{order.Id}");
         return Ok(OrderDto.From(order));
     }
 

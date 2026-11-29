@@ -138,7 +138,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 children: [
                   if (_history.isNotEmpty) ...[
                     Row(children: [
-                      const Expanded(
+                      Expanded(
                         child: Text('Tìm kiếm gần đây', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.navy)),
                       ),
                       TextButton(onPressed: _clearHistory, child: const Text('Xóa tất cả')),
@@ -147,7 +147,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       ListTile(
                         contentPadding: EdgeInsets.zero,
                         dense: true,
-                        leading: const Icon(Icons.history_rounded, color: AppColors.textSecondary),
+                        leading: Icon(Icons.history_rounded, color: AppColors.textSecondary),
                         title: Text(h),
                         trailing: IconButton(
                           tooltip: 'Xóa khỏi lịch sử',
@@ -158,7 +158,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       ),
                     const SizedBox(height: 16),
                   ],
-                  const Text('Gợi ý tìm kiếm', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.navy)),
+                  Text('Gợi ý tìm kiếm', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.navy)),
                   const SizedBox(height: 12),
                   Wrap(spacing: 8, runSpacing: 8, children: [
                     for (final s in _suggestions)

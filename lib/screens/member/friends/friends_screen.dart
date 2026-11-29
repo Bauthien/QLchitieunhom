@@ -226,7 +226,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
 
   Widget _relationButton(UserSearchResult r) => switch (r.relation) {
         'friend' => const Pill(text: 'Bạn bè', color: AppColors.success, icon: Icons.check_rounded),
-        'outgoing' => const Pill(text: 'Đã gửi lời mời', color: AppColors.textSecondary),
+        'outgoing' => Pill(text: 'Đã gửi lời mời', color: AppColors.textSecondary),
         'incoming' => FilledButton(
             onPressed: () => _act(() => _service.accept(r.friendshipId!), 'Bạn và ${r.user.fullName} đã là bạn bè'),
             child: const Text('Đồng ý'),

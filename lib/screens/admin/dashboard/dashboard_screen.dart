@@ -10,6 +10,7 @@ import '../../../data/services/admin_service.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../widgets/common.dart';
 import '../admin_shell.dart';
+import '../../shared/notifications_screen.dart';
 import '../system/web_update_dialog.dart';
 
 /// [ADMIN] Tổng quan: số liệu, doanh thu 7 ngày, đơn theo trạng thái.
@@ -40,9 +41,10 @@ class DashboardScreenState extends State<DashboardScreen> {
         automaticallyImplyLeading: false,
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Tổng quan'),
-          Text('Xin chào, ${user.fullName}', style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, fontWeight: FontWeight.w400)),
+          Text('Xin chào, ${user.fullName}', style: TextStyle(fontSize: 13, color: AppColors.textSecondary, fontWeight: FontWeight.w400)),
         ]),
         actions: [
+          const NotificationBell(isAdmin: true),
           if (kIsWeb)
             IconButton(
               tooltip: 'Cập nhật app từ code mới',
@@ -144,7 +146,7 @@ class DashboardScreenState extends State<DashboardScreen> {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Doanh thu 7 ngày gần nhất', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy)),
+          Text('Doanh thu 7 ngày gần nhất', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy)),
           const SizedBox(height: 20),
           SizedBox(
             height: 200,
@@ -153,7 +155,7 @@ class DashboardScreenState extends State<DashboardScreen> {
               borderData: FlBorderData(show: false),
               gridData: FlGridData(
                 drawVerticalLine: false,
-                getDrawingHorizontalLine: (_) => const FlLine(color: AppColors.border, strokeWidth: 1),
+                getDrawingHorizontalLine: (_) => FlLine(color: AppColors.border, strokeWidth: 1),
               ),
               barTouchData: BarTouchData(
                 touchTooltipData: BarTouchTooltipData(
@@ -171,7 +173,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                   sideTitles: SideTitles(
                     showTitles: true,
                     reservedSize: 44,
-                    getTitlesWidget: (v, _) => Text(Fmt.compact(v), style: const TextStyle(fontSize: 10, color: AppColors.textSecondary)),
+                    getTitlesWidget: (v, _) => Text(Fmt.compact(v), style: TextStyle(fontSize: 10, color: AppColors.textSecondary)),
                   ),
                 ),
                 bottomTitles: AxisTitles(
@@ -181,7 +183,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                       final d = s.last7Days[v.toInt()].date;
                       return Padding(
                         padding: const EdgeInsets.only(top: 6),
-                        child: Text('${d.day}/${d.month}', style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                        child: Text('${d.day}/${d.month}', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
                       );
                     },
                   ),
@@ -211,7 +213,7 @@ class DashboardScreenState extends State<DashboardScreen> {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Đơn hàng theo trạng thái', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy)),
+          Text('Đơn hàng theo trạng thái', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy)),
           const SizedBox(height: 12),
           for (final st in [...OrderStatusInfo.order, 'Cancelled', 'Returned'])
             Padding(
@@ -261,8 +263,8 @@ class _StatCard extends StatelessWidget {
               child: Icon(icon, color: color, size: 22),
             ),
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.navy)),
-              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+              Text(value, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.navy)),
+              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
             ]),
           ]),
         ),
