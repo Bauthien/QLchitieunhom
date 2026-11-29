@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -26,11 +28,22 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   final _admin = AdminService();
   late Future<Order> _future;
   bool _changed = false;
+  Timer? _autoRefresh;
 
   @override
   void initState() {
     super.initState();
     _future = _orders.order(widget.orderId);
+    // Người khác (Admin hoặc khách) đổi trạng thái thì màn hình này tự cập nhật sau tối đa 10 giây
+    _autoRefresh = Timer.periodic(const Duration(seconds: 10), (_) {
+      if (mounted) _reload();
+    });
+  }
+
+  @override
+  void dispose() {
+    _autoRefresh?.cancel();
+    super.dispose();
   }
 
   void _reload() => setState(() => _future = _orders.order(widget.orderId));

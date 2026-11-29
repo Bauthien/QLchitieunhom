@@ -17,13 +17,14 @@ class AdminOrderListScreen extends StatefulWidget {
   const AdminOrderListScreen({super.key});
 
   @override
-  State<AdminOrderListScreen> createState() => _AdminOrderListScreenState();
+  State<AdminOrderListScreen> createState() => AdminOrderListScreenState();
 }
 
-class _AdminOrderListScreenState extends State<AdminOrderListScreen> {
+class AdminOrderListScreenState extends State<AdminOrderListScreen> {
   final _service = AdminService();
   final _search = TextEditingController();
   Timer? _debounce;
+  Timer? _autoRefresh;
   late Future<Paged<Order>> _future;
   String? _status;
   DateTimeRange? _range;
@@ -32,12 +33,17 @@ class _AdminOrderListScreenState extends State<AdminOrderListScreen> {
   @override
   void initState() {
     super.initState();
+    // Tự tải lại danh sách mỗi 15 giây để thấy đơn mới, trạng thái mới mà không cần tải lại trang
+    _autoRefresh = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (mounted && TickerMode.valuesOf(context).enabled) _reload();
+    });
     _load();
   }
 
   @override
   void dispose() {
     _debounce?.cancel();
+    _autoRefresh?.cancel();
     _search.dispose();
     super.dispose();
   }
@@ -50,6 +56,9 @@ class _AdminOrderListScreenState extends State<AdminOrderListScreen> {
         page: _page,
         pageSize: 10,
       );
+
+  /// Gọi từ AdminShell khi Admin chuyển sang tab Đơn hàng.
+  void reload() => _reload();
 
   void _reload({bool resetPage = false}) => setState(() {
         if (resetPage) _page = 1;

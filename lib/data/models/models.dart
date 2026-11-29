@@ -416,6 +416,8 @@ class GroupDetail {
   final List<GroupMemberStat> members;
   final List<MapEntry<String, double>> byCategory;
   final List<Order> orders;
+  /// Tổng chi 6 tháng gần nhất (tính đến tháng đang xem), dùng cho biểu đồ cột.
+  final List<({int year, int month, double total})> monthly;
 
   GroupDetail({
     required this.id,
@@ -433,6 +435,7 @@ class GroupDetail {
     required this.members,
     required this.byCategory,
     required this.orders,
+    this.monthly = const [],
   });
 
   factory GroupDetail.fromJson(Map<String, dynamic> j) => GroupDetail(
@@ -451,6 +454,9 @@ class GroupDetail {
         members: (j['members'] as List).map((e) => GroupMemberStat.fromJson(e)).toList(),
         byCategory: (j['byCategory'] as List).map((e) => MapEntry(e['category'] as String, _d(e['amount']))).toList(),
         orders: (j['orders'] as List).map((e) => Order.fromJson(e)).toList(),
+        monthly: ((j['monthly'] as List?) ?? [])
+            .map((e) => (year: e['year'] as int, month: e['month'] as int, total: _d(e['total'])))
+            .toList(),
       );
 }
 

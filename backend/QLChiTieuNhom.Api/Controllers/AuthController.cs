@@ -16,7 +16,7 @@ namespace QLChiTieuNhom.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/auth")]
-public class AuthController(AppDbContext db, TokenService tokens, EmailService email, FirebaseTokenValidator firebase) : ControllerBase
+public class AuthController(AppDbContext db, TokenService tokens, EmailService email, FirebaseTokenValidator firebase, FileStorageService files) : ControllerBase
 {
     private const string PurposeVerify = "verify";
     private const string PurposeReset = "reset";
@@ -166,6 +166,21 @@ public class AuthController(AppDbContext db, TokenService tokens, EmailService e
         user.FullName = req.FullName.Trim();
         user.Phone = req.Phone;
         user.Address = req.Address;
+        await db.SaveChangesAsync();
+        return Ok(UserDto.From(user));
+    }
+
+    /// <summary>Đổi ảnh đại diện: lưu ảnh mới vào wwwroot/uploads/avatars rồi xóa ảnh cũ (nếu là ảnh đã upload).</summary>
+    [Authorize]
+    [HttpPost("me/avatar")]
+    public async Task<IActionResult> UpdateAvatar(IFormFile? image)
+    {
+        if (image == null) return BadRequest(new { message = "Vui lòng chọn ảnh" });
+        var user = await db.Users.FindAsync(User.GetUserId());
+        if (user == null) return Unauthorized();
+        var url = await files.SaveImageAsync(image, "avatars");
+        files.Delete(user.AvatarUrl);   // ảnh Google (https://...) không bị xóa vì không nằm trong /uploads/
+        user.AvatarUrl = url;
         await db.SaveChangesAsync();
         return Ok(UserDto.From(user));
     }

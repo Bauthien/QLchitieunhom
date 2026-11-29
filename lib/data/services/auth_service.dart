@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../core/network/api_client.dart';
 import '../models/models.dart';
@@ -42,6 +43,10 @@ class AuthService {
 
   Future<AppUser> updateProfile({required String fullName, String? phone, String? address}) async =>
       AppUser.fromJson(await _api.put('/auth/me', {'fullName': fullName, 'phone': phone, 'address': address}));
+
+  /// Đổi ảnh đại diện (gửi multipart, trường "image").
+  Future<AppUser> uploadAvatar(XFile image) async =>
+      AppUser.fromJson(await _api.multipart('POST', '/auth/me/avatar', {}, image: image));
 
   /// Đăng nhập Google qua Firebase Auth -> lấy ID token -> gửi backend đổi lấy JWT của hệ thống.
   Future<({String token, AppUser user})> loginWithGoogle() {

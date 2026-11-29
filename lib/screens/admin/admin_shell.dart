@@ -28,10 +28,12 @@ class AdminShell extends StatefulWidget {
 class _AdminShellState extends State<AdminShell> {
   int _index = 0;
   final _dashKey = GlobalKey<DashboardScreenState>();
+  final _ordersKey = GlobalKey<AdminOrderListScreenState>();
 
   void _select(int i) {
     setState(() => _index = i);
     if (i == AdminShell.tabDashboard) _dashKey.currentState?.reload();
+    if (i == AdminShell.tabOrders) _ordersKey.currentState?.reload(); // luôn lấy trạng thái đơn mới nhất
   }
 
   static const _items = [
@@ -49,7 +51,7 @@ class _AdminShellState extends State<AdminShell> {
       DashboardScreen(key: _dashKey),
       const CategoryListScreen(),
       const ProductListScreen(),
-      const AdminOrderListScreen(),
+      AdminOrderListScreen(key: _ordersKey),
       const UserListScreen(),
       const ProfileScreen(),
     ];

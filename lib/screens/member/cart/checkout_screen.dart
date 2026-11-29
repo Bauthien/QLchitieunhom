@@ -66,6 +66,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       );
       if (!mounted) return;
       context.read<CartProvider>().markEmpty();
+      // Server có thể vừa lưu số điện thoại / địa chỉ vào hồ sơ (lần đặt đầu tiên): tải lại hồ sơ
+      context.read<AuthProvider>().refreshMe().catchError((_) {});
       final nav = Navigator.of(context);
       final messenger = ScaffoldMessenger.of(context);
       // Đóng checkout + giỏ hàng (nếu mở dạng trang riêng), rồi mở trang tiếp theo
@@ -100,18 +102,35 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 decoration: const InputDecoration(labelText: 'Người nhận', prefixIcon: Icon(Icons.person_outline)),
               ),
               const SizedBox(height: 12),
-              TextFormField(
-                controller: _phone,
-                keyboardType: TextInputType.phone,
-                validator: Validators.phone,
-                decoration: const InputDecoration(labelText: 'Số điện thoại', prefixIcon: Icon(Icons.phone_outlined)),
-              ),
+              // Số điện thoại lấy theo hồ sơ, không sửa ở đây (muốn đổi thì vào Tài khoản > Chỉnh sửa thông tin).
+              // Hồ sơ chưa có số thì cho nhập, server sẽ lưu số này vào hồ sơ.
+              Builder(builder: (context) {
+                final hasPhone = (context.read<AuthProvider>().user?.phone ?? '').isNotEmpty;
+                return TextFormField(
+                  controller: _phone,
+                  readOnly: hasPhone,
+                  keyboardType: TextInputType.phone,
+                  validator: Validators.phone,
+                  decoration: InputDecoration(
+                    labelText: 'Số điện thoại',
+                    prefixIcon: const Icon(Icons.phone_outlined),
+                    suffixIcon: hasPhone ? const Icon(Icons.lock_outline_rounded, size: 18) : null,
+                    helperText: hasPhone
+                        ? 'Theo hồ sơ của bạn. Đổi số trong Tài khoản > Chỉnh sửa thông tin'
+                        : 'Số này sẽ được lưu vào hồ sơ của bạn',
+                  ),
+                );
+              }),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _address,
                 maxLines: 2,
                 validator: (v) => Validators.required(v, 'địa chỉ'),
-                decoration: const InputDecoration(labelText: 'Địa chỉ nhận hàng', prefixIcon: Icon(Icons.location_on_outlined)),
+                decoration: const InputDecoration(
+                  labelText: 'Địa chỉ nhận hàng',
+                  prefixIcon: Icon(Icons.location_on_outlined),
+                  helperText: 'Lấy từ hồ sơ, có thể sửa cho đơn này',
+                ),
               ),
               const SizedBox(height: 12),
               TextFormField(

@@ -31,13 +31,20 @@ public class OrdersController(AppDbContext db, PaymentQrService payment) : Contr
         if (outOfStock != null)
             return BadRequest(new { message = $"\"{outOfStock.Product!.Name}\" chỉ còn {outOfStock.Product.Stock} {outOfStock.Product.Unit}" });
 
+        // Số điện thoại lấy theo hồ sơ (không đổi khi đặt hàng). Lần đầu chưa có thì lưu số vừa nhập vào hồ sơ.
+        // Địa chỉ sửa được khi đặt hàng; nếu hồ sơ chưa có địa chỉ thì lưu luôn vào hồ sơ.
+        var me = await db.Users.FindAsync(uid);
+        var phone = string.IsNullOrWhiteSpace(me!.Phone) ? req.Phone.Trim() : me.Phone!;
+        if (string.IsNullOrWhiteSpace(me.Phone)) me.Phone = phone;
+        if (string.IsNullOrWhiteSpace(me.Address)) me.Address = req.Address.Trim();
+
         var order = new Order
         {
             Code = await NewCodeAsync(),
             UserId = uid,
             GroupId = req.GroupId,
             ReceiverName = req.ReceiverName.Trim(),
-            Phone = req.Phone.Trim(),
+            Phone = phone,
             Address = req.Address.Trim(),
             Note = req.Note,
             PaymentMethod = req.PaymentMethod,

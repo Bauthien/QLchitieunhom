@@ -109,9 +109,21 @@ public class GroupsController(AppDbContext db) : ControllerBase
             .Select(x => new { category = x.Key, amount = x.Sum(i => i.UnitPrice * i.Quantity) })
             .OrderByDescending(x => x.amount).ToList();
 
+        // Chi tiêu 6 tháng gần nhất (tính đến tháng đang xem) cho biểu đồ cột
+        var from6 = start.AddMonths(-5);
+        var raw = await db.Orders.Where(o => o.GroupId == id && o.Status != OrderStatus.Cancelled && o.CreatedAt >= from6 && o.CreatedAt < end)
+            .GroupBy(o => new { o.CreatedAt.Year, o.CreatedAt.Month })
+            .Select(x => new { x.Key.Year, x.Key.Month, total = x.Sum(o => o.TotalAmount) }).ToListAsync();
+        var monthly = Enumerable.Range(0, 6).Select(i => from6.AddMonths(i)).Select(d => new
+        {
+            year = d.Year, month = d.Month,
+            total = raw.FirstOrDefault(r => r.Year == d.Year && r.Month == d.Month)?.total ?? 0,
+        });
+
         return Ok(new
         {
             g.Id, g.Name, g.Description, g.InviteCode, g.MonthlyBudget, g.OwnerId, ownerName = g.Owner!.FullName,
+            monthly,
             isOwner = g.OwnerId == uid,
             month = mth, year = y,
             totalSpent = total,
@@ -120,6 +132,38 @@ public class GroupsController(AppDbContext db) : ControllerBase
             byCategory,
             orders = orders.Select(o => OrderDto.From(o, withItems: false)),
         });
+    }
+
+    /// <summary>Trưởng nhóm sửa tên, mô tả, ngân sách tháng sau khi đã tạo nhóm.</summary>
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> Update(int id, UpdateGroupRequest req)
+    {
+        var g = await db.Groups.FindAsync(id);
+        if (g == null) return NotFound(new { message = "Không tìm thấy nhóm" });
+        if (g.OwnerId != User.GetUserId()) return StatusCode(403, new { message = "Chỉ trưởng nhóm được sửa thông tin nhóm" });
+        if (req.MonthlyBudget < 0) return BadRequest(new { message = "Ngân sách không hợp lệ" });
+        g.Name = req.Name.Trim();
+        g.Description = string.IsNullOrWhiteSpace(req.Description) ? null : req.Description.Trim();
+        g.MonthlyBudget = req.MonthlyBudget;
+        await db.SaveChangesAsync();
+        return Ok(new { g.Id, g.Name, g.Description, g.MonthlyBudget });
+    }
+
+    /// <summary>Đơn hàng của nhóm trong tháng: mới nhất trước, có phân trang (mặc định 10 đơn/trang).</summary>
+    [HttpGet("{id:int}/orders")]
+    public async Task<IActionResult> Orders(int id, int? month, int? year, int page = 1, int pageSize = 10)
+    {
+        var uid = User.GetUserId();
+        if (!await db.GroupMembers.AnyAsync(m => m.GroupId == id && m.UserId == uid))
+            return StatusCode(403, new { message = "Bạn không ở trong nhóm này" });
+        var start = new DateTime(year ?? DateTime.Today.Year, month ?? DateTime.Today.Month, 1);
+        var end = start.AddMonths(1);
+        var q = db.Orders.Include(o => o.User).Include(o => o.Group).Include(o => o.Items)
+            .Where(o => o.GroupId == id && o.Status != OrderStatus.Cancelled && o.CreatedAt >= start && o.CreatedAt < end)
+            .OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id);
+        var paged = await q.AsSplitQuery().ToPagedAsync(page, pageSize);
+        return Ok(new PagedResult<OrderDto>(paged.Items.Select(o => OrderDto.From(o, withItems: false)).ToList(),
+            paged.Page, paged.PageSize, paged.TotalItems, paged.TotalPages));
     }
 
     [HttpPost("{id:int}/leave")]

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/network/api_client.dart';
@@ -72,6 +73,11 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> updateProfile({required String fullName, String? phone, String? address}) async {
     _user = await _service.updateProfile(fullName: fullName, phone: phone, address: address);
+    notifyListeners();
+  }
+
+  Future<void> updateAvatar(XFile image) async {
+    _user = await _service.uploadAvatar(image);
     notifyListeners();
   }
 

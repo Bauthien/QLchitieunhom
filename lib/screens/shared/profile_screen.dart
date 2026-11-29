@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -44,10 +45,25 @@ class ProfileScreen extends StatelessWidget {
             ),
             child: Column(children: [
               if (Navigator.canPop(context)) const Align(alignment: Alignment.centerLeft, child: BackButton(color: Colors.white)),
-              Container(
-                padding: const EdgeInsets.all(3),
-                decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                child: UserAvatar(name: user.fullName, initials: user.initials, url: user.avatarUrl, radius: 40),
+              // Bấm vào ảnh để đổi ảnh đại diện
+              GestureDetector(
+                onTap: () => _changeAvatar(context),
+                child: Stack(clipBehavior: Clip.none, children: [
+                  Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                    child: UserAvatar(name: user.fullName, initials: user.initials, url: user.avatarUrl, radius: 40),
+                  ),
+                  Positioned(
+                    right: -2,
+                    bottom: -2,
+                    child: Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(color: AppColors.accent, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
+                      child: const Icon(Icons.photo_camera_rounded, size: 16, color: Colors.white),
+                    ),
+                  ),
+                ]),
               ),
               const SizedBox(height: 12),
               Text(user.fullName, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
@@ -96,6 +112,12 @@ class ProfileScreen extends StatelessWidget {
         ]),
       ),
     );
+  }
+
+  Future<void> _changeAvatar(BuildContext context) async {
+    final file = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 600, imageQuality: 85);
+    if (file == null || !context.mounted) return;
+    await runAction(context, () => context.read<AuthProvider>().updateAvatar(file), success: 'Đã đổi ảnh đại diện');
   }
 
   Future<void> _editProfile(BuildContext context) async {

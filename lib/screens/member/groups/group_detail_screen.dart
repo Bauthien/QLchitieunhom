@@ -4,9 +4,11 @@ import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/validators.dart';
 import '../../../data/models/models.dart';
 import '../../../data/services/group_service.dart';
 import '../../../widgets/common.dart';
+import '../../../widgets/pagination_bar.dart';
 import '../../shared/order_detail_screen.dart';
 import '../orders/my_orders_screen.dart';
 
@@ -23,6 +25,8 @@ class GroupDetailScreen extends StatefulWidget {
 class _GroupDetailScreenState extends State<GroupDetailScreen> {
   final _service = GroupService();
   late Future<GroupDetail> _future;
+  late Future<Paged<Order>> _orders;
+  int _orderPage = 1;
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
 
   @override
@@ -31,12 +35,67 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     _load();
   }
 
-  void _load() => _future = _service.detail(widget.groupId, month: _month.month, year: _month.year);
+  void _load() {
+    _future = _service.detail(widget.groupId, month: _month.month, year: _month.year);
+    _loadOrders();
+  }
+
+  void _loadOrders() =>
+      _orders = _service.orders(widget.groupId, month: _month.month, year: _month.year, page: _orderPage);
 
   void _changeMonth(int delta) => setState(() {
         _month = DateTime(_month.year, _month.month + delta);
+        _orderPage = 1;
         _load();
       });
+
+  /// Trưởng nhóm sửa tên, mô tả, ngân sách tháng (tăng hoặc giảm) sau khi đã tạo nhóm.
+  Future<void> _editGroup(GroupDetail g) async {
+    final form = GlobalKey<FormState>();
+    final name = TextEditingController(text: g.name);
+    final desc = TextEditingController(text: g.description ?? '');
+    final budget = TextEditingController(text: g.monthlyBudget > 0 ? Fmt.money(g.monthlyBudget).replaceAll(' ₫', '') : '');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Sửa thông tin nhóm'),
+        content: SizedBox(
+          width: 420,
+          child: Form(
+            key: form,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              TextFormField(controller: name, validator: (v) => Validators.required(v, 'tên nhóm'), decoration: const InputDecoration(labelText: 'Tên nhóm')),
+              const SizedBox(height: 12),
+              TextFormField(controller: desc, decoration: const InputDecoration(labelText: 'Mô tả')),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: budget,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Ngân sách / tháng (đ)', hintText: 'Để trống hoặc 0 nếu không giới hạn'),
+              ),
+            ]),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Hủy')),
+          FilledButton(
+            onPressed: () async {
+              if (!form.currentState!.validate()) return;
+              final done = await runAction(
+                c,
+                () => _service.update(g.id,
+                    name: name.text.trim(), description: desc.text.trim(), monthlyBudget: Validators.parseNumber(budget.text)),
+                success: 'Đã cập nhật nhóm',
+              );
+              if (done && c.mounted) Navigator.pop(c, true);
+            },
+            child: const Text('Lưu'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && mounted) setState(_load);
+  }
 
   Future<void> _leaveOrDelete(GroupDetail g) async {
     final ok = await confirmDialog(
@@ -72,8 +131,13 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
             actions: [
               if (g != null)
                 PopupMenuButton<String>(
-                  onSelected: (_) => _leaveOrDelete(g),
+                  onSelected: (v) => v == 'edit' ? _editGroup(g) : _leaveOrDelete(g),
                   itemBuilder: (_) => [
+                    if (g.isOwner)
+                      const PopupMenuItem(
+                        value: 'edit',
+                        child: Row(children: [Icon(Icons.edit_rounded, color: AppColors.primary), SizedBox(width: 8), Text('Sửa nhóm, ngân sách')]),
+                      ),
                     PopupMenuItem(
                       value: 'x',
                       child: Row(children: [
@@ -100,6 +164,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                           _monthPicker(),
                           const SizedBox(height: 12),
                           _summary(g),
+                          if (g.monthly.isNotEmpty) ...[const SizedBox(height: 12), _monthlyChart(g)],
                           if (g.byCategory.isNotEmpty) ...[const SizedBox(height: 12), _chart(g)],
                           SectionTitle('Thành viên (${g.members.length})'),
                           Card(
@@ -110,21 +175,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                               ],
                             ]),
                           ),
-                          SectionTitle('Đơn hàng của nhóm (${g.orders.length})'),
-                          if (g.orders.isEmpty)
-                            const Padding(
-                              padding: EdgeInsets.all(16),
-                              child: Text('Chưa có đơn hàng nào trong tháng. Khi đặt hàng, chọn nhóm ở mục "Tính vào chi tiêu nhóm".',
-                                  textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
-                            ),
-                          for (final o in g.orders) ...[
-                            OrderCard(
-                              order: o,
-                              showCustomer: true,
-                              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: o.id))),
-                            ),
-                            const SizedBox(height: 10),
-                          ],
+                          _ordersSection(),
                           const SizedBox(height: 16),
                         ]),
                       ),
@@ -226,6 +277,132 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
         ),
       ],
     ]);
+  }
+
+  /// Đơn hàng của nhóm: mới nhất trước, 10 đơn mỗi trang.
+  Widget _ordersSection() => FutureBuilder<Paged<Order>>(
+        future: _orders,
+        builder: (context, snap) {
+          final data = snap.data;
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SectionTitle('Đơn hàng của nhóm (${data?.totalItems ?? 0})'),
+            if (snap.hasError)
+              ErrorView(error: snap.error!, onRetry: () => setState(_loadOrders))
+            else if (data == null)
+              const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
+            else if (data.items.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text('Chưa có đơn hàng nào trong tháng. Khi đặt hàng, chọn nhóm ở mục "Tính vào chi tiêu nhóm".',
+                    textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
+              )
+            else ...[
+              for (final o in data.items) ...[
+                OrderCard(
+                  order: o,
+                  showCustomer: true,
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: o.id))),
+                ),
+                const SizedBox(height: 10),
+              ],
+              if (data.totalPages > 1)
+                PaginationBar(
+                  page: data.page,
+                  totalPages: data.totalPages,
+                  totalItems: data.totalItems,
+                  onPageChanged: (p) => setState(() {
+                    _orderPage = p;
+                    _loadOrders();
+                  }),
+                ),
+            ],
+          ]);
+        },
+      );
+
+  /// Biểu đồ cột: tổng chi của nhóm trong 6 tháng gần nhất, cột tháng đang xem tô đậm.
+  Widget _monthlyChart(GroupDetail g) {
+    final maxY = g.monthly.fold<double>(0, (m, e) => e.total > m ? e.total : m);
+    final top = [maxY, g.monthlyBudget].reduce((a, b) => a > b ? a : b);
+    // Chia trục thành khoảng 5 mốc tròn (1, 2, 5 x 10^n) và làm tròn đỉnh lên mốc kế tiếp.
+    double step = 100000;
+    for (final s in [100000.0, 200000.0, 500000.0, 1000000.0, 2000000.0, 5000000.0, 10000000.0, 20000000.0, 50000000.0]) {
+      step = s;
+      if (top * 1.1 / s <= 6) break;
+    }
+    final axisTop = top == 0 ? step * 5 : ((top * 1.1) / step).ceil() * step;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Chi tiêu 6 tháng gần nhất', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy)),
+          if (g.monthlyBudget > 0)
+            Text('Đường kẻ cam là ngân sách ${Fmt.money(g.monthlyBudget)}/tháng',
+                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 190,
+            child: BarChart(BarChartData(
+              maxY: axisTop,
+              borderData: FlBorderData(show: false),
+              gridData: FlGridData(
+                drawVerticalLine: false,
+                horizontalInterval: step,
+                getDrawingHorizontalLine: (_) => const FlLine(color: AppColors.border, strokeWidth: 1),
+              ),
+              extraLinesData: ExtraLinesData(horizontalLines: [
+                if (g.monthlyBudget > 0)
+                  HorizontalLine(y: g.monthlyBudget, color: AppColors.accent, strokeWidth: 2, dashArray: [6, 4]),
+              ]),
+              barTouchData: BarTouchData(
+                touchTooltipData: BarTouchTooltipData(
+                  getTooltipColor: (_) => AppColors.navy,
+                  getTooltipItem: (group, _, rod, _) => BarTooltipItem(Fmt.money(rod.toY),
+                      const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12)),
+                ),
+              ),
+              titlesData: FlTitlesData(
+                topTitles: const AxisTitles(),
+                rightTitles: const AxisTitles(),
+                leftTitles: AxisTitles(
+                  sideTitles: SideTitles(
+                    showTitles: true,
+                    reservedSize: 44,
+                    interval: step,
+                    getTitlesWidget: (v, meta) => Text(Fmt.compact(v), style: const TextStyle(fontSize: 10, color: AppColors.textSecondary)),
+                  ),
+                ),
+                bottomTitles: AxisTitles(
+                  sideTitles: SideTitles(
+                    showTitles: true,
+                    getTitlesWidget: (v, _) {
+                      final m = g.monthly[v.toInt()];
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text('T${m.month}/${m.year % 100}', style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              barGroups: [
+                for (var i = 0; i < g.monthly.length; i++)
+                  BarChartGroupData(x: i, barRods: [
+                    BarChartRodData(
+                      toY: g.monthly[i].total,
+                      width: 24,
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+                      color: g.monthly[i].month == g.month && g.monthly[i].year == g.year
+                          ? AppColors.primaryDark
+                          : AppColors.primary.withValues(alpha: 0.45),
+                    ),
+                  ]),
+              ],
+            )),
+          ),
+        ]),
+      ),
+    );
   }
 
   Widget _chart(GroupDetail g) {

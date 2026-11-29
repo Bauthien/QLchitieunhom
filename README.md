@@ -51,6 +51,13 @@ mở backend ở cửa sổ riêng rồi chạy `ngrok http 5080`. Gửi cho ng�
     Nếu backend biên dịch lỗi thì không khởi động lại, xem lỗi ở "Xem nhật ký".
   - Thêm bảng hoặc cột mới trong CSDL thì nút này không tự tạo được, phải sửa SQL Server riêng.
 
+### Thông báo "AppInspector: Error calling Runtime.evaluate ... Cannot find context with specified id"
+Đây không phải lỗi của app. Khi chạy `flutter run -d chrome`, công cụ gỡ lỗi của Flutter giữ kết nối với tab Chrome.
+Tải lại (F5) hoặc đóng tab đó thì công cụ báo dòng này, app vẫn chạy bình thường. Cách tránh:
+- Muốn tải lại thì bấm phím `r` (hot reload) hoặc `R` (hot restart) trong cửa sổ đang chạy `flutter run`, không bấm F5 trên Chrome.
+- Hoặc chạy không gắn công cụ gỡ lỗi: `flutter run -d web-server --web-port 8080` rồi mở http://localhost:8080.
+- Hoặc chạy bản release: `flutter run -d chrome --release`.
+
 ### Tài khoản demo
 | Role | Email | Mật khẩu |
 |---|---|---|
