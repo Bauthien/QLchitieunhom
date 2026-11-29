@@ -7,9 +7,9 @@ import '../../core/utils/formatters.dart';
 import '../../core/utils/validators.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/cart_provider.dart';
-import '../../providers/theme_provider.dart';
 import '../../widgets/common.dart';
 import 'change_password_screen.dart';
+import 'settings_screen.dart';
 
 /// [DÙNG CHUNG] Tài khoản: thông tin cá nhân, sửa hồ sơ, đổi mật khẩu, đăng xuất.
 class ProfileScreen extends StatelessWidget {
@@ -108,13 +108,8 @@ class ProfileScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 Card(
-                  child: SwitchListTile(
-                    secondary: Icon(context.watch<ThemeProvider>().isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
-                        color: AppColors.primaryDark),
-                    title: const Text('Giao diện tối', style: TextStyle(fontWeight: FontWeight.w600)),
-                    value: context.watch<ThemeProvider>().isDark,
-                    onChanged: (v) => context.read<ThemeProvider>().setDark(v, context),
-                  ),
+                  child: tile(Icons.tune_rounded, 'Thiết lập cá nhân',
+                      () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()))),
                 ),
                 const SizedBox(height: 14),
                 Card(

@@ -59,7 +59,6 @@ public class OrdersController(AppDbContext db, PaymentQrService payment, FileSto
                 ProductId = c.ProductId, ProductName = c.Product!.Name, ProductImage = c.Product.ImageUrl,
                 UnitPrice = c.Product.Price, Quantity = c.Quantity,
             });
-            c.Product.Stock -= c.Quantity; // trừ tồn kho
         }
         order.TotalAmount = order.Items.Sum(i => i.UnitPrice * i.Quantity);
 
@@ -78,6 +77,17 @@ public class OrdersController(AppDbContext db, PaymentQrService payment, FileSto
             }
             order.IsPaid = true;
             order.PaidAt = DateTime.Now;
+        }
+
+        // Trừ tồn kho bằng câu lệnh có điều kiện "còn đủ hàng": hai người cùng đặt món cuối cùng
+        // thì chỉ một người thành công, kho không bao giờ âm
+        foreach (var c in cart)
+        {
+            var qty = c.Quantity;
+            var ok = await db.Products.Where(p => p.Id == c.ProductId && p.Stock >= qty)
+                .ExecuteUpdateAsync(x => x.SetProperty(p => p.Stock, p => p.Stock - qty));
+            if (ok == 0)
+                return BadRequest(new { message = $"\"{c.Product!.Name}\" vừa hết hàng hoặc không còn đủ số lượng, vui lòng kiểm tra lại giỏ" });
         }
 
         db.Orders.Add(order);
@@ -100,6 +110,11 @@ public class OrdersController(AppDbContext db, PaymentQrService payment, FileSto
         await tx.CommitAsync();
         await realtime.OrderChanged(order, "created");
         if (req.GroupId.HasValue) await money.CheckBudgetsAsync(req.GroupId.Value);
+        // Ngân sách cá nhân: đơn riêng tính cho người mua, đơn nhóm tính phần của từng thành viên
+        var affected = req.GroupId.HasValue
+            ? await db.GroupMembers.Where(m => m.GroupId == req.GroupId).Select(m => m.UserId).ToListAsync()
+            : [uid];
+        foreach (var u in affected) await money.CheckPersonalBudgetAsync(u);
         return Ok(await LoadDto(order.Id));
     }
 

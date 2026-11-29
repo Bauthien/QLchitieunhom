@@ -31,6 +31,9 @@ public class RealtimeNotifier(IHubContext<AppHub> hub, ILogger<RealtimeNotifier>
         Send(hub.Clients.Groups(userIds.Select(id => $"user-{id}").ToList()), "groupChanged",
             new { groupId, action = "added", groupName, byName });
 
+    /// <summary>Admin thêm / sửa / xóa danh mục, sản phẩm: báo mọi người đang mở app tải lại trang chủ.</summary>
+    public Task CatalogChanged(string what) => Send(hub.Clients.All, "catalogChanged", new { action = what });
+
     private async Task Send(IClientProxy clients, string method, object payload)
     {
         try { await clients.SendAsync(method, payload); }

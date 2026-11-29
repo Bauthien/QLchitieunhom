@@ -126,10 +126,11 @@ public class GroupReportController(AppDbContext db, IMemoryCache cache, GroupMon
 
         var paid = new Dictionary<int, decimal>(); var owed = new Dictionary<int, decimal>();
         void Add(Dictionary<int, decimal> d, int k, decimal v) => d[k] = d.GetValueOrDefault(k) + v;
+        var joined = g.Members.Select(m => (m.UserId, m.JoinedAt)).ToList();
         foreach (var o in orders.Where(o => o.PaymentMethod != PaymentMethods.Fund))
         {
             Add(paid, o.UserId, o.TotalAmount);
-            foreach (var (k, part) in GroupMoney.SplitEqual(o.TotalAmount, memberIds)) Add(owed, k, part);
+            foreach (var (k, part) in GroupMoney.SplitEqual(o.TotalAmount, GroupMoney.MembersAt(joined, o.CreatedAt))) Add(owed, k, part);
         }
         foreach (var e in expenses)
         {

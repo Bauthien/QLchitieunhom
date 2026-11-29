@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -11,6 +13,8 @@ import '../../../providers/auth_provider.dart';
 import '../../../widgets/app_image.dart';
 import '../../../widgets/common.dart';
 import '../../shared/notifications_screen.dart';
+import '../../shared/settings_screen.dart';
+import '../../../core/network/realtime_service.dart';
 import '../../../widgets/pagination_bar.dart';
 import '../../../widgets/product_card.dart';
 import '../cart/cart_actions.dart';
@@ -42,11 +46,29 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Product> _recent = [];
   int _page = 1;
   final _productsKey = GlobalKey();
+  final _budgetKey = GlobalKey<PersonalBudgetCardState>();
+  StreamSubscription<RealtimeEvent>? _realtime;
 
   @override
   void initState() {
     super.initState();
     _loadAll();
+    // Admin thêm / sửa / xóa sản phẩm, danh mục: trang chủ tự cập nhật. Đơn, nhóm đổi: cập nhật thẻ chi tiêu.
+    _realtime = RealtimeService.instance.events.where((e) => e.isCatalog || e.isOrder || e.isGroup).listen((e) {
+      if (!mounted) return;
+      if (e.isCatalog) {
+        setState(_loadAll);
+      } else {
+        setState(() => _groups = _groupService.myGroups());
+        _budgetKey.currentState?.reload();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _realtime?.cancel();
+    super.dispose();
   }
 
   void _loadAll() {
@@ -72,6 +94,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _refresh() async {
     setState(_loadAll);
+    _budgetKey.currentState?.reload();
     await _products;
   }
 
@@ -103,6 +126,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   _groupBanner(),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: PersonalBudgetCard(key: _budgetKey, hideWhenUnset: true),
+                  ),
                   SectionTitle('Danh mục sản phẩm'),
                   _categoryList(),
                   if (_recent.isNotEmpty) _recentList(),

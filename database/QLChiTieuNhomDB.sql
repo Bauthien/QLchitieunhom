@@ -37,6 +37,8 @@ CREATE TABLE [Users] (
     [OtpPurpose] nvarchar(20) NULL,
     [OtpExpiresAt] datetime2 NULL,
     [PendingEmail] nvarchar(150) NULL,
+    [PersonalMonthlyBudget] decimal(18,0) NOT NULL,
+    [PersonalBudgetAlert] nvarchar(30) NULL,
     [CreatedAt] datetime2 NOT NULL,
     CONSTRAINT [PK_Users] PRIMARY KEY ([Id])
 );
@@ -167,6 +169,7 @@ CREATE TABLE [GroupExpenses] (
     [Date] datetime2 NOT NULL,
     [SplitMode] nvarchar(20) NOT NULL,
     [Note] nvarchar(500) NULL,
+    [ReceiptUrl] nvarchar(max) NULL,
     [CreatedById] int NOT NULL,
     [CreatedAt] datetime2 NOT NULL,
     CONSTRAINT [PK_GroupExpenses] PRIMARY KEY ([Id]),

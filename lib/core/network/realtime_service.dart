@@ -42,6 +42,8 @@ class RealtimeEvent {
   bool get isFriend => type == 'friend';
   /// Có thông báo mới cho chuông (tiêu đề ở [name]).
   bool get isNotification => type == 'notification';
+  /// Admin vừa thêm / sửa / xóa danh mục, sản phẩm.
+  bool get isCatalog => type == 'catalog';
 
   /// Tin này có làm thay đổi dữ liệu của nhóm [id] không (đơn của nhóm hoặc chính nhóm).
   bool touchesGroup(int id) => groupId == id;
@@ -81,6 +83,7 @@ class RealtimeService {
     conn.on('groupChanged', (args) => _emit('group', args));
     conn.on('friendChanged', (args) => _emit('friend', args));
     conn.on('notification', (args) => _emit('notification', args));
+    conn.on('catalogChanged', (args) => _emit('catalog', args));
     conn.onreconnecting(({error}) => connected.value = false);
     conn.onreconnected(({connectionId}) => connected.value = true);
     // Hết số lần tự kết nối lại (server tắt lâu): 15 giây thử lại một lần

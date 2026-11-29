@@ -14,7 +14,7 @@ namespace QLChiTieuNhom.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/categories")]
-public class CategoriesController(AppDbContext db, FileStorageService files) : ControllerBase
+public class CategoriesController(AppDbContext db, FileStorageService files, RealtimeNotifier realtime) : ControllerBase
 {
     private const string Folder = "categories";
 
@@ -49,6 +49,7 @@ public class CategoriesController(AppDbContext db, FileStorageService files) : C
         if (form.Image != null) cat.ImageUrl = await files.SaveImageAsync(form.Image, Folder);
         db.Categories.Add(cat);
         await db.SaveChangesAsync();
+        await realtime.CatalogChanged("category");
         return Ok(new CategoryDto(cat.Id, cat.Name, cat.Description, cat.ImageUrl, 0, cat.CreatedAt));
     }
 
@@ -76,6 +77,7 @@ public class CategoriesController(AppDbContext db, FileStorageService files) : C
             cat.ImageUrl = null;
         }
         await db.SaveChangesAsync();
+        await realtime.CatalogChanged("category");
         var count = await db.Products.CountAsync(p => p.CategoryId == id);
         return Ok(new CategoryDto(cat.Id, cat.Name, cat.Description, cat.ImageUrl, count, cat.CreatedAt));
     }
@@ -95,6 +97,7 @@ public class CategoriesController(AppDbContext db, FileStorageService files) : C
         files.Delete(cat.ImageUrl); // xóa ảnh kèm theo
         db.Categories.Remove(cat);
         await db.SaveChangesAsync();
+        await realtime.CatalogChanged("category");
         return Ok(new { message = "Đã xóa danh mục" });
     }
 

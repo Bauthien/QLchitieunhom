@@ -13,10 +13,11 @@ namespace QLChiTieuNhom.Api.Controllers;
 public class NotificationsController(AppDbContext db) : ControllerBase
 {
     [HttpGet]
-    public async Task<IActionResult> List(int page = 1, int pageSize = 15)
+    /// <param name="link">Lọc theo nơi liên quan, VD "group:3" (thông báo mới nhất của một nhóm)</param>
+    public async Task<IActionResult> List(string? link, int page = 1, int pageSize = 15)
     {
         var uid = User.GetUserId();
-        var paged = await db.Notifications.Where(n => n.UserId == uid)
+        var paged = await db.Notifications.Where(n => n.UserId == uid && (link == null || n.Link == link))
             .OrderByDescending(n => n.CreatedAt).ThenByDescending(n => n.Id)
             .Select(n => new { n.Id, n.Type, n.Title, n.Body, n.Link, n.IsRead, n.CreatedAt })
             .ToPagedAsync(page, pageSize);

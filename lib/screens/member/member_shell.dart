@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../core/network/realtime_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/formatters.dart';
+import '../../providers/theme_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/cart_provider.dart';
 import '../../widgets/common.dart';
@@ -24,8 +25,7 @@ class MemberShell extends StatefulWidget {
   const MemberShell({super.key});
 
   /// Cho phép màn hình con chuyển tab (VD: "Xem giỏ hàng").
-  static void goToTab(BuildContext context, int index) =>
-      context.findAncestorStateOfType<_MemberShellState>()?._select(index);
+  static void goToTab(BuildContext context, int index) => context.findAncestorStateOfType<_MemberShellState>()?._select(index);
 
   static const tabHome = 0, tabGroups = 1, tabCart = 2, tabOrders = 3, tabProfile = 4;
 
@@ -48,10 +48,11 @@ class _MemberShellState extends State<MemberShell> {
       if (!mounted) return;
       // Cảnh báo ngân sách, khoản chi mới, trả nợ, nạp quỹ: hiện ngay (đơn hàng / bạn bè có thông báo riêng bên dưới)
       if (e.isNotification && const ['budget', 'expense', 'settlement', 'fund'].contains(e.action)) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(e.name ?? ''),
-          backgroundColor: e.action == 'budget' ? AppColors.danger : AppColors.navy,
-        ));
+        if (context.read<ThemeProvider>().showPopups) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(e.name ?? ''), backgroundColor: e.action == 'budget' ? AppColors.danger : AppColors.navy));
+        }
         return;
       }
       final me = context.read<AuthProvider>().user?.id;
@@ -61,22 +62,27 @@ class _MemberShellState extends State<MemberShell> {
         final text = e.isGroup
             ? '${e.byName} đã thêm bạn vào nhóm "${e.name}"'
             : e.action == 'request'
-                ? '${e.name} gửi lời mời kết bạn'
-                : '${e.name} đã đồng ý kết bạn';
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(text),
-          backgroundColor: AppColors.navy,
-          action: SnackBarAction(
-            label: 'Xem',
-            textColor: Colors.white,
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => e.isGroup ? GroupDetailScreen(groupId: e.groupId!) : FriendsScreen(initialTab: e.action == 'request' ? 1 : 0),
+            ? '${e.name} gửi lời mời kết bạn'
+            : '${e.name} đã đồng ý kết bạn';
+        if (context.read<ThemeProvider>().showPopups) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(text),
+              backgroundColor: AppColors.navy,
+              action: SnackBarAction(
+                label: 'Xem',
+                textColor: Colors.white,
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        e.isGroup ? GroupDetailScreen(groupId: e.groupId!) : FriendsScreen(initialTab: e.action == 'request' ? 1 : 0),
+                  ),
+                ),
               ),
             ),
-          ),
-        ));
+          );
+        }
         return;
       }
       if (!e.isOrder || e.userId != me) return;
@@ -89,15 +95,19 @@ class _MemberShellState extends State<MemberShell> {
       };
       if (text == null) return;
       _groupsKey.currentState?.reload();
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(text),
-        backgroundColor: AppColors.navy,
-        action: SnackBarAction(
-          label: 'Xem',
-          textColor: Colors.white,
-          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: e.orderId!))),
-        ),
-      ));
+      if (context.read<ThemeProvider>().showPopups) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(text),
+            backgroundColor: AppColors.navy,
+            action: SnackBarAction(
+              label: 'Xem',
+              textColor: Colors.white,
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: e.orderId!))),
+            ),
+          ),
+        );
+      }
     });
   }
 
@@ -123,23 +133,25 @@ class _MemberShellState extends State<MemberShell> {
       GroupListScreen(key: _groupsKey),
       const CartScreen(),
       MyOrdersScreen(key: _ordersKey),
-      ProfileScreen(extraTiles: [
-        ProfileMenuTile(icon: Icons.receipt_long_rounded, title: 'Đơn hàng của tôi', onTap: () => _select(MemberShell.tabOrders)),
-        ProfileMenuTile(icon: Icons.groups_rounded, title: 'Nhóm chi tiêu của tôi', onTap: () => _select(MemberShell.tabGroups)),
-        ProfileMenuTile(
-          icon: Icons.people_alt_rounded,
-          title: 'Bạn bè',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FriendsScreen())),
-        ),
-      ]),
+      ProfileScreen(
+        extraTiles: [
+          ProfileMenuTile(icon: Icons.receipt_long_rounded, title: 'Đơn hàng của tôi', onTap: () => _select(MemberShell.tabOrders)),
+          ProfileMenuTile(icon: Icons.groups_rounded, title: 'Nhóm chi tiêu của tôi', onTap: () => _select(MemberShell.tabGroups)),
+          ProfileMenuTile(
+            icon: Icons.people_alt_rounded,
+            title: 'Bạn bè',
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FriendsScreen())),
+          ),
+        ],
+      ),
     ];
 
     Widget cartIcon(bool selected) => Badge(
-          isLabelVisible: count > 0,
-          backgroundColor: AppColors.accent,
-          label: Text('$count'),
-          child: Icon(selected ? Icons.shopping_cart_rounded : Icons.shopping_cart_outlined),
-        );
+      isLabelVisible: count > 0,
+      backgroundColor: AppColors.accent,
+      label: Text('$count'),
+      child: Icon(selected ? Icons.shopping_cart_rounded : Icons.shopping_cart_outlined),
+    );
 
     final destinations = [
       (Icons.home_outlined, Icons.home_rounded, 'Trang chủ'),
@@ -153,27 +165,29 @@ class _MemberShellState extends State<MemberShell> {
 
     if (isWide(context)) {
       return Scaffold(
-        body: Row(children: [
-          NavigationRail(
-            selectedIndex: _index,
-            onDestinationSelected: _select,
-            labelType: NavigationRailLabelType.all,
-            leading: const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
-              child: Icon(Icons.shopping_basket_rounded, color: AppColors.primary, size: 36),
+        body: Row(
+          children: [
+            NavigationRail(
+              selectedIndex: _index,
+              onDestinationSelected: _select,
+              labelType: NavigationRailLabelType.all,
+              leading: const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: Icon(Icons.shopping_basket_rounded, color: AppColors.primary, size: 36),
+              ),
+              destinations: [
+                for (final d in destinations)
+                  NavigationRailDestination(
+                    icon: d.$1 == null ? cartIcon(false) : Icon(d.$1),
+                    selectedIcon: d.$2 == null ? cartIcon(true) : Icon(d.$2),
+                    label: Text(d.$3),
+                  ),
+              ],
             ),
-            destinations: [
-              for (final d in destinations)
-                NavigationRailDestination(
-                  icon: d.$1 == null ? cartIcon(false) : Icon(d.$1),
-                  selectedIcon: d.$2 == null ? cartIcon(true) : Icon(d.$2),
-                  label: Text(d.$3),
-                ),
-            ],
-          ),
-          const VerticalDivider(width: 1),
-          Expanded(child: body),
-        ]),
+            const VerticalDivider(width: 1),
+            Expanded(child: body),
+          ],
+        ),
       );
     }
 

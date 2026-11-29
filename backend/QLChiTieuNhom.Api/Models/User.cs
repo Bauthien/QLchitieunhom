@@ -31,6 +31,10 @@ public class User
     public DateTime? OtpExpiresAt { get; set; }
     /// <summary>Email mới đang chờ xác nhận OTP (đổi email).</summary>
     public string? PendingEmail { get; set; }
+    /// <summary>Ngân sách chi tiêu cá nhân mỗi tháng (0 = không đặt).</summary>
+    public decimal PersonalMonthlyBudget { get; set; }
+    /// <summary>Mốc cảnh báo ngân sách cá nhân đã báo gần nhất (VD "2026-11-80") để không báo lặp.</summary>
+    public string? PersonalBudgetAlert { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.Now;
 

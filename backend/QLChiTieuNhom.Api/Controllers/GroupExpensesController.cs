@@ -20,16 +20,35 @@ public record ExpenseRequest(string Type, string Title, decimal Amount, string? 
 [ApiController]
 [Route("api/groups/{groupId:int}/expenses")]
 [Authorize]
-public class GroupExpensesController(AppDbContext db, GroupMoney money, NotificationService notify, RealtimeNotifier realtime) : ControllerBase
+public class GroupExpensesController(AppDbContext db, GroupMoney money, NotificationService notify, RealtimeNotifier realtime,
+    FileStorageService files) : ControllerBase
 {
+    /// <summary>
+    /// Lịch sử thu chi: theo tháng (bỏ month = cả năm / mọi lúc), tìm theo nội dung / ghi chú,
+    /// lọc theo loại (Expense / Income), danh mục, người trả.
+    /// </summary>
     [HttpGet]
-    public async Task<IActionResult> List(int groupId, int? month, int? year, int page = 1, int pageSize = 10)
+    public async Task<IActionResult> List(int groupId, int? month, int? year, string? search, string? type, string? category,
+        int? paidById, int page = 1, int pageSize = 10)
     {
         if (!await IsMember(groupId)) return StatusCode(403, new { message = "Bạn không ở trong nhóm này" });
-        var start = new DateTime(year ?? DateTime.Today.Year, month ?? DateTime.Today.Month, 1);
-        var q = db.GroupExpenses.Include(e => e.PaidBy).Include(e => e.Shares).ThenInclude(s => s.User)
-            .Where(e => e.GroupId == groupId && e.Date >= start && e.Date < start.AddMonths(1))
-            .OrderByDescending(e => e.Date).ThenByDescending(e => e.Id);
+        var q0 = db.GroupExpenses.Include(e => e.PaidBy).Include(e => e.Shares).ThenInclude(s => s.User)
+            .Where(e => e.GroupId == groupId);
+        if (year.HasValue && month.HasValue)
+        {
+            var start = new DateTime(year.Value, month.Value, 1);
+            q0 = q0.Where(e => e.Date >= start && e.Date < start.AddMonths(1));
+        }
+        else if (year.HasValue) q0 = q0.Where(e => e.Date.Year == year.Value);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var s = search.Trim();
+            q0 = q0.Where(e => e.Title.Contains(s) || (e.Note != null && e.Note.Contains(s)));
+        }
+        if (!string.IsNullOrWhiteSpace(type)) q0 = q0.Where(e => e.Type == type);
+        if (!string.IsNullOrWhiteSpace(category)) q0 = q0.Where(e => e.Category == category);
+        if (paidById.HasValue) q0 = q0.Where(e => e.PaidById == paidById);
+        var q = q0.OrderByDescending(e => e.Date).ThenByDescending(e => e.Id);
         var paged = await q.AsSplitQuery().ToPagedAsync(page, pageSize);
         return Ok(new PagedResult<object>(paged.Items.Select(ToDto).ToList(), paged.Page, paged.PageSize, paged.TotalItems, paged.TotalPages));
     }
@@ -66,12 +85,41 @@ public class GroupExpensesController(AppDbContext db, GroupMoney money, Notifica
         return Ok(ToDto(await Load(e.Id)));
     }
 
+    /// <summary>Đính kèm / thay ảnh hóa đơn cho khoản thu chi.</summary>
+    [HttpPost("{id:int}/receipt")]
+    public async Task<IActionResult> UploadReceipt(int groupId, int id, IFormFile? image)
+    {
+        var e = await db.GroupExpenses.FirstOrDefaultAsync(x => x.Id == id && x.GroupId == groupId);
+        if (e == null) return NotFound(new { message = "Không tìm thấy khoản thu chi" });
+        if (!await CanEdit(e)) return StatusCode(403, new { message = "Chỉ người tạo, người trả, trưởng nhóm hoặc phó nhóm được sửa" });
+        if (image == null) return BadRequest(new { message = "Vui lòng chọn ảnh hóa đơn" });
+        var url = await files.SaveImageAsync(image, "receipts");
+        files.Delete(e.ReceiptUrl);
+        e.ReceiptUrl = url;
+        await db.SaveChangesAsync();
+        await realtime.GroupChanged(groupId, "expense");
+        return Ok(ToDto(await Load(e.Id)));
+    }
+
+    [HttpDelete("{id:int}/receipt")]
+    public async Task<IActionResult> DeleteReceipt(int groupId, int id)
+    {
+        var e = await db.GroupExpenses.FirstOrDefaultAsync(x => x.Id == id && x.GroupId == groupId);
+        if (e == null) return NotFound(new { message = "Không tìm thấy khoản thu chi" });
+        if (!await CanEdit(e)) return StatusCode(403, new { message = "Chỉ người tạo, người trả, trưởng nhóm hoặc phó nhóm được sửa" });
+        files.Delete(e.ReceiptUrl);
+        e.ReceiptUrl = null;
+        await db.SaveChangesAsync();
+        return Ok(ToDto(await Load(e.Id)));
+    }
+
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int groupId, int id)
     {
         var e = await db.GroupExpenses.FirstOrDefaultAsync(x => x.Id == id && x.GroupId == groupId);
         if (e == null) return NotFound(new { message = "Không tìm thấy khoản thu chi" });
         if (!await CanEdit(e)) return StatusCode(403, new { message = "Chỉ người tạo, người trả, trưởng nhóm hoặc phó nhóm được xóa" });
+        files.Delete(e.ReceiptUrl);
         db.GroupExpenses.Remove(e);
         GroupLog.Add(db, groupId, User.GetUserId(), $"đã xóa khoản \"{e.Title}\" {OrderMoney.Money(e.Amount)}");
         await db.SaveChangesAsync();
@@ -150,7 +198,11 @@ public class GroupExpensesController(AppDbContext db, GroupMoney money, Notifica
                 await notify.NotifyAsync(s.UserId, "expense", notifyTitle,
                     $"Phần của bạn: {OrderMoney.Money(s.Amount)} (tổng {OrderMoney.Money(e.Amount)})", $"group:{groupId}");
         }
-        if (e.Type == ExpenseType.Expense) await money.CheckBudgetsAsync(groupId);
+        if (e.Type == ExpenseType.Expense)
+        {
+            await money.CheckBudgetsAsync(groupId);
+            foreach (var uid in e.Shares.Select(s => s.UserId).Distinct()) await money.CheckPersonalBudgetAsync(uid);
+        }
     }
 
     private Task<bool> IsMember(int groupId)
@@ -172,7 +224,7 @@ public class GroupExpensesController(AppDbContext db, GroupMoney money, Notifica
     private static object ToDto(GroupExpense e) => new
     {
         e.Id, e.Type, e.Title, e.Amount, e.Category, e.PaidById, paidByName = e.PaidBy?.FullName ?? "",
-        e.Date, e.SplitMode, e.Note, e.CreatedById, e.CreatedAt,
+        e.Date, e.SplitMode, e.Note, e.ReceiptUrl, e.CreatedById, e.CreatedAt,
         shares = e.Shares.Select(s => new { s.UserId, name = s.User?.FullName ?? "", s.Value, s.Amount }),
     };
 }

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/network/realtime_service.dart';
 import '../../core/theme/app_colors.dart';
+import '../../providers/theme_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/common.dart';
 import '../shared/order_detail_screen.dart';
@@ -20,8 +21,7 @@ import 'users/user_list_screen.dart';
 class AdminShell extends StatefulWidget {
   const AdminShell({super.key});
 
-  static void goToTab(BuildContext context, int index) =>
-      context.findAncestorStateOfType<_AdminShellState>()?._select(index);
+  static void goToTab(BuildContext context, int index) => context.findAncestorStateOfType<_AdminShellState>()?._select(index);
 
   static const tabDashboard = 0, tabCategories = 1, tabProducts = 2, tabOrders = 3, tabUsers = 4, tabProfile = 5;
 
@@ -48,16 +48,20 @@ class _AdminShellState extends State<AdminShell> {
       };
       if (text == null || !mounted) return;
       _dashKey.currentState?.reload();
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(text),
-        backgroundColor: AppColors.navy,
-        action: SnackBarAction(
-          label: 'Xem',
-          textColor: Colors.white,
-          onPressed: () => Navigator.push(
-              context, MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: e.orderId!, isAdmin: true))),
-        ),
-      ));
+      if (context.read<ThemeProvider>().showPopups) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(text),
+            backgroundColor: AppColors.navy,
+            action: SnackBarAction(
+              label: 'Xem',
+              textColor: Colors.white,
+              onPressed: () =>
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: e.orderId!, isAdmin: true))),
+            ),
+          ),
+        );
+      }
     });
   }
 
@@ -97,41 +101,48 @@ class _AdminShellState extends State<AdminShell> {
     if (isWide(context)) {
       final user = context.watch<AuthProvider>().user!;
       return Scaffold(
-        body: Row(children: [
-          NavigationRail(
-            extended: MediaQuery.sizeOf(context).width >= 1200,
-            minExtendedWidth: 220,
-            selectedIndex: _index,
-            onDestinationSelected: _select,
-            labelType: MediaQuery.sizeOf(context).width >= 1200 ? NavigationRailLabelType.none : NavigationRailLabelType.all,
-            leading: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Column(children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(gradient: AppColors.primaryGradient, borderRadius: BorderRadius.circular(14)),
-                  child: const Icon(Icons.admin_panel_settings_rounded, color: Colors.white),
-                ),
-                const SizedBox(height: 6),
-                Text('ADMIN', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy, letterSpacing: 1.2, fontSize: 12)),
-              ]),
-            ),
-            trailing: Expanded(
-              child: Align(
-                alignment: Alignment.bottomCenter,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: UserAvatar(name: user.fullName, initials: user.initials, url: user.avatarUrl, radius: 18),
+        body: Row(
+          children: [
+            NavigationRail(
+              extended: MediaQuery.sizeOf(context).width >= 1200,
+              minExtendedWidth: 220,
+              selectedIndex: _index,
+              onDestinationSelected: _select,
+              labelType: MediaQuery.sizeOf(context).width >= 1200 ? NavigationRailLabelType.none : NavigationRailLabelType.all,
+              leading: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Column(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(gradient: AppColors.primaryGradient, borderRadius: BorderRadius.circular(14)),
+                      child: const Icon(Icons.admin_panel_settings_rounded, color: Colors.white),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'ADMIN',
+                      style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy, letterSpacing: 1.2, fontSize: 12),
+                    ),
+                  ],
                 ),
               ),
+              trailing: Expanded(
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: UserAvatar(name: user.fullName, initials: user.initials, url: user.avatarUrl, radius: 18),
+                  ),
+                ),
+              ),
+              destinations: [
+                for (final d in _items) NavigationRailDestination(icon: Icon(d.$1), selectedIcon: Icon(d.$2), label: Text(d.$3)),
+              ],
             ),
-            destinations: [
-              for (final d in _items) NavigationRailDestination(icon: Icon(d.$1), selectedIcon: Icon(d.$2), label: Text(d.$3)),
-            ],
-          ),
-          const VerticalDivider(width: 1),
-          Expanded(child: body),
-        ]),
+            const VerticalDivider(width: 1),
+            Expanded(child: body),
+          ],
+        ),
       );
     }
 
@@ -141,9 +152,7 @@ class _AdminShellState extends State<AdminShell> {
         selectedIndex: _index,
         onDestinationSelected: _select,
         labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
-        destinations: [
-          for (final d in _items) NavigationDestination(icon: Icon(d.$1), selectedIcon: Icon(d.$2), label: d.$3),
-        ],
+        destinations: [for (final d in _items) NavigationDestination(icon: Icon(d.$1), selectedIcon: Icon(d.$2), label: d.$3)],
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/network/realtime_service.dart';
@@ -11,11 +12,15 @@ import '../../../core/utils/validators.dart';
 import '../../../data/models/models.dart';
 import '../../../data/services/group_service.dart';
 import '../../../providers/auth_provider.dart';
+import '../../../widgets/app_image.dart';
 import '../../../widgets/common.dart';
 import '../../../widgets/pagination_bar.dart';
 
 /// Thành viên dùng trong form chia tiền.
 typedef MemberRef = ({int id, String name});
+
+/// Danh mục gợi ý cho khoản thu chi tự ghi.
+const kExpenseCategories = ['Ăn uống', 'Thực phẩm', 'Điện nước', 'Tiền nhà', 'Đi lại', 'Giải trí', 'Học tập', 'Sinh hoạt', 'Khác'];
 
 /// [MEMBER] Thu chi nhóm tự ghi (ngoài đơn mua trong app): tiền điện, tiền chợ, vé xe, tiền bán ve chai...
 class GroupExpensesScreen extends StatefulWidget {
@@ -35,6 +40,15 @@ class _GroupExpensesScreenState extends State<GroupExpensesScreen> {
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
   int _page = 1;
   StreamSubscription<RealtimeEvent>? _realtime;
+  // Tìm kiếm và lọc
+  final _search = TextEditingController();
+  Timer? _debounce;
+  bool _wholeYear = false;
+  String? _type;
+  String? _category;
+  int? _paidBy;
+
+  bool get _filtering => _search.text.trim().isNotEmpty || _type != null || _category != null || _paidBy != null;
 
   @override
   void initState() {
@@ -48,10 +62,95 @@ class _GroupExpensesScreenState extends State<GroupExpensesScreen> {
   @override
   void dispose() {
     _realtime?.cancel();
+    _debounce?.cancel();
+    _search.dispose();
     super.dispose();
   }
 
-  void _load() => _future = _service.expenses(widget.groupId, month: _month.month, year: _month.year, page: _page);
+  void _load() => _future = _service.expenses(
+        widget.groupId,
+        month: _wholeYear ? null : _month.month,
+        year: _month.year,
+        page: _page,
+        search: _search.text.trim(),
+        type: _type,
+        category: _category,
+        paidById: _paidBy,
+      );
+
+  void _reloadFirstPage() => setState(() {
+        _page = 1;
+        _load();
+      });
+
+  /// Thanh tìm kiếm + lọc: loại, danh mục, người trả, cả năm.
+  Widget _filters() {
+    Widget dropdown<T>(String hint, T? value, List<(T, String)> items, ValueChanged<T?> onChanged) => DropdownButtonHideUnderline(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: value == null ? AppColors.border : AppColors.primary),
+            ),
+            child: DropdownButton<T?>(
+              value: value,
+              hint: Text(hint, style: const TextStyle(fontSize: 13)),
+              isDense: true,
+              items: [
+                DropdownMenuItem<T?>(value: null, child: Text('$hint: tất cả', style: const TextStyle(fontSize: 13))),
+                for (final i in items) DropdownMenuItem<T?>(value: i.$1, child: Text(i.$2, style: const TextStyle(fontSize: 13))),
+              ],
+              onChanged: onChanged,
+            ),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        TextField(
+          controller: _search,
+          onChanged: (_) {
+            _debounce?.cancel();
+            _debounce = Timer(const Duration(milliseconds: 400), _reloadFirstPage);
+          },
+          decoration: InputDecoration(
+            hintText: 'Tìm theo nội dung, ghi chú...',
+            prefixIcon: const Icon(Icons.search_rounded),
+            isDense: true,
+            suffixIcon: _search.text.isEmpty
+                ? null
+                : IconButton(
+                    icon: const Icon(Icons.clear),
+                    onPressed: () {
+                      _search.clear();
+                      _reloadFirstPage();
+                    }),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          for (final t in const [(null, 'Tất cả'), ('Expense', 'Khoản chi'), ('Income', 'Khoản thu')])
+            FilterPill(label: t.$2, selected: _type == t.$1, onTap: () {
+              _type = t.$1;
+              _reloadFirstPage();
+            }),
+          dropdown<String>('Danh mục', _category, [for (final c in kExpenseCategories) (c, c)], (v) {
+            _category = v;
+            _reloadFirstPage();
+          }),
+          dropdown<int>('Người trả', _paidBy, [for (final m in widget.members) (m.id, m.name)], (v) {
+            _paidBy = v;
+            _reloadFirstPage();
+          }),
+          FilterPill(label: 'Cả năm ${_month.year}', selected: _wholeYear, onTap: () {
+            _wholeYear = !_wholeYear;
+            _reloadFirstPage();
+          }),
+        ]),
+      ]),
+    );
+  }
 
   Future<void> _openForm([GroupExpense? e]) async {
     final saved = await Navigator.push<bool>(
@@ -93,7 +192,7 @@ class _GroupExpensesScreenState extends State<GroupExpensesScreen> {
                       }),
                   icon: const Icon(Icons.chevron_left_rounded)),
               Expanded(
-                child: Text('Tháng ${_month.month}/${_month.year}',
+                child: Text(_wholeYear ? 'Năm ${_month.year}' : 'Tháng ${_month.month}/${_month.year}',
                     textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
               ),
               IconButton.outlined(
@@ -107,6 +206,7 @@ class _GroupExpensesScreenState extends State<GroupExpensesScreen> {
                   icon: const Icon(Icons.chevron_right_rounded)),
             ]),
           ),
+          _filters(),
           Expanded(
             child: FutureBuilder<Paged<GroupExpense>>(
               future: _future,
@@ -115,11 +215,13 @@ class _GroupExpensesScreenState extends State<GroupExpensesScreen> {
                 if (!snap.hasData) return const LoadingView();
                 final data = snap.data!;
                 if (data.items.isEmpty) {
-                  return const EmptyView(
-                    icon: Icons.receipt_long_outlined,
-                    title: 'Chưa có khoản nào trong tháng',
-                    message: 'Ghi các khoản trả hộ cả nhóm (tiền điện, tiền chợ...) để app tự chia và tính ai nợ ai.',
-                  );
+                  return _filtering
+                      ? const EmptyView(icon: Icons.search_off_rounded, title: 'Không có khoản nào khớp bộ lọc')
+                      : const EmptyView(
+                          icon: Icons.receipt_long_outlined,
+                          title: 'Chưa có khoản nào',
+                          message: 'Ghi các khoản trả hộ cả nhóm (tiền điện, tiền chợ...) để app tự chia và tính ai nợ ai.',
+                        );
                 }
                 return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 96), children: [
                   for (final e in data.items) ...[
@@ -205,6 +307,25 @@ class _ExpenseCard extends StatelessWidget {
                 style: const TextStyle(fontSize: 12, color: AppColors.danger, fontWeight: FontWeight.w600)),
           ],
           if (e.note != null) ...[const SizedBox(height: 6), Text(e.note!, style: TextStyle(fontSize: 12, color: AppColors.textSecondary))],
+          if (e.receiptUrl != null) ...[
+            const SizedBox(height: 8),
+            InkWell(
+              onTap: () => showDialog(
+                context: context,
+                builder: (c) => Dialog(
+                  child: InkWell(
+                    onTap: () => Navigator.pop(c),
+                    child: AppImage(url: e.receiptUrl, fit: BoxFit.contain, radius: BorderRadius.circular(12)),
+                  ),
+                ),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                AppImage(url: e.receiptUrl, width: 44, height: 44, radius: BorderRadius.circular(8)),
+                const SizedBox(width: 8),
+                const Text('Xem ảnh hóa đơn', style: TextStyle(color: AppColors.primaryDark, fontWeight: FontWeight.w600)),
+              ]),
+            ),
+          ],
         ]),
       ),
     );
@@ -223,7 +344,7 @@ class ExpenseFormScreen extends StatefulWidget {
 }
 
 class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
-  static const _categories = ['Ăn uống', 'Thực phẩm', 'Điện nước', 'Tiền nhà', 'Đi lại', 'Giải trí', 'Học tập', 'Sinh hoạt', 'Khác'];
+  static const _categories = kExpenseCategories;
   static const _modes = [('Equal', 'Chia đều'), ('Exact', 'Số tiền'), ('Percent', 'Phần trăm'), ('Shares', 'Theo phần')];
 
   final _form = GlobalKey<FormState>();
@@ -238,6 +359,21 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
   late int _paidBy;
   DateTime _date = DateTime.now();
   bool _saving = false;
+  // Ảnh hóa đơn: ảnh mới chọn, hoặc bỏ ảnh đang có
+  XFile? _receipt;
+  Uint8List? _receiptBytes;
+  bool _removeReceipt = false;
+
+  Future<void> _pickReceipt() async {
+    final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 85);
+    if (f == null) return;
+    final b = await f.readAsBytes();
+    setState(() {
+      _receipt = f;
+      _receiptBytes = b;
+      _removeReceipt = false;
+    });
+  }
 
   @override
   void initState() {
@@ -335,7 +471,8 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
     if (err != null) return showSnack(context, err, error: true);
     setState(() => _saving = true);
     try {
-      await GroupService().saveExpense(
+      final service = GroupService();
+      final id = await service.saveExpense(
         widget.groupId,
         id: widget.expense?.id,
         type: _type,
@@ -348,6 +485,11 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
         note: _note.text.trim().isEmpty ? null : _note.text.trim(),
         shares: [for (final m in widget.members) if (_selected.contains(m.id)) (m.id, _mode == 'Equal' ? 1 : _valueOf(m.id))],
       );
+      if (_receipt != null) {
+        await service.uploadReceipt(widget.groupId, id, _receipt!);
+      } else if (_removeReceipt && widget.expense?.receiptUrl != null) {
+        await service.deleteReceipt(widget.groupId, id);
+      }
       if (!mounted) return;
       showSnack(context, widget.expense == null ? 'Đã ghi khoản mới' : 'Đã lưu thay đổi');
       Navigator.pop(context, true);
@@ -356,6 +498,45 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  /// Ô ảnh hóa đơn: xem ảnh đang có / ảnh mới chọn, chọn ảnh khác, bỏ ảnh.
+  Widget _receiptPicker() {
+    final existing = !_removeReceipt && _receipt == null ? widget.expense?.receiptUrl : null;
+    final hasImage = _receiptBytes != null || existing != null;
+    return Row(children: [
+      Container(
+        width: 72,
+        height: 72,
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
+        clipBehavior: Clip.antiAlias,
+        child: _receiptBytes != null
+            ? Image.memory(_receiptBytes!, fit: BoxFit.cover)
+            : existing != null
+                ? AppImage(url: existing)
+                : Icon(Icons.receipt_long_outlined, color: AppColors.textHint),
+      ),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Ảnh hóa đơn (không bắt buộc)', style: TextStyle(fontWeight: FontWeight.w600)),
+          Wrap(spacing: 8, children: [
+            TextButton.icon(
+                onPressed: _pickReceipt, icon: const Icon(Icons.add_a_photo_outlined), label: Text(hasImage ? 'Chọn ảnh khác' : 'Đính kèm ảnh')),
+            if (hasImage)
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+                onPressed: () => setState(() {
+                  _receipt = null;
+                  _receiptBytes = null;
+                  _removeReceipt = true;
+                }),
+                child: const Text('Bỏ ảnh'),
+              ),
+          ]),
+        ]),
+      ),
+    ]);
   }
 
   @override
@@ -435,6 +616,8 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
                     controller: _note,
                     decoration: const InputDecoration(labelText: 'Ghi chú (không bắt buộc)', prefixIcon: Icon(Icons.sticky_note_2_outlined)),
                   ),
+                  const SizedBox(height: 12),
+                  _receiptPicker(),
                 ]),
               ),
             ),

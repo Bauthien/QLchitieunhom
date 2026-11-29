@@ -69,6 +69,9 @@ public static class SchemaUpgrade
         "IF COL_LENGTH('Groups','EndDate') IS NULL ALTER TABLE [Groups] ADD [EndDate] datetime2 NULL",
         "IF COL_LENGTH('GroupMembers','IsCoAdmin') IS NULL ALTER TABLE [GroupMembers] ADD [IsCoAdmin] bit NOT NULL CONSTRAINT [DF_GroupMembers_IsCoAdmin] DEFAULT 0",
         "IF COL_LENGTH('Users','PendingEmail') IS NULL ALTER TABLE [Users] ADD [PendingEmail] nvarchar(150) NULL",
+        // Bổ sung: ảnh hóa đơn, ngân sách cá nhân
+        "IF COL_LENGTH('Users','PersonalMonthlyBudget') IS NULL ALTER TABLE [Users] ADD [PersonalMonthlyBudget] decimal(18,0) NOT NULL CONSTRAINT [DF_Users_PersonalMonthlyBudget] DEFAULT 0",
+        "IF COL_LENGTH('Users','PersonalBudgetAlert') IS NULL ALTER TABLE [Users] ADD [PersonalBudgetAlert] nvarchar(30) NULL",
         """
         IF OBJECT_ID('GroupExpenses') IS NULL
         BEGIN
@@ -196,6 +199,7 @@ public static class SchemaUpgrade
             CREATE INDEX [IX_Notifications_UserId_IsRead_CreatedAt] ON [Notifications] ([UserId], [IsRead], [CreatedAt]);
         END
         """,
+        "IF COL_LENGTH('GroupExpenses','ReceiptUrl') IS NULL ALTER TABLE [GroupExpenses] ADD [ReceiptUrl] nvarchar(max) NULL",
     ];
 
     public static async Task RunAsync(AppDbContext db)

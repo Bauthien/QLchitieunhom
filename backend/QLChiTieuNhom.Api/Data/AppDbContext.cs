@@ -41,6 +41,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.OtpCode).HasMaxLength(10);
             e.Property(x => x.OtpPurpose).HasMaxLength(20);
             e.Property(x => x.PendingEmail).HasMaxLength(150);
+            e.Property(x => x.PersonalMonthlyBudget).HasPrecision(18, 0);
+            e.Property(x => x.PersonalBudgetAlert).HasMaxLength(30);
         });
 
         b.Entity<Category>(e =>

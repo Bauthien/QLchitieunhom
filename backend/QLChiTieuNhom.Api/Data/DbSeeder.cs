@@ -82,9 +82,11 @@ public static class DbSeeder
             MonthlyBudget = 3000000,
             OwnerId = tan.Id,
         };
-        group.Members.Add(new GroupMember { UserId = tan.Id });
-        group.Members.Add(new GroupMember { UserId = lan.Id });
-        group.Members.Add(new GroupMember { UserId = minh.Id });
+        // Cả phòng vào nhóm từ đầu tháng trước (trước các đơn mẫu) để chia tiền đơn cũ cho đủ 3 người
+        var joined = DateTime.Today.AddMonths(-1);
+        group.Members.Add(new GroupMember { UserId = tan.Id, JoinedAt = joined });
+        group.Members.Add(new GroupMember { UserId = lan.Id, JoinedAt = joined });
+        group.Members.Add(new GroupMember { UserId = minh.Id, JoinedAt = joined });
         db.Groups.Add(group);
         await db.SaveChangesAsync();
 

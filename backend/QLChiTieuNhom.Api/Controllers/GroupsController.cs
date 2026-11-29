@@ -112,10 +112,11 @@ public class GroupsController(AppDbContext db, RealtimeNotifier realtime, Notifi
         var paid = new Dictionary<int, decimal>();
         var owed = new Dictionary<int, decimal>();
         void Add(Dictionary<int, decimal> d, int k, decimal v) => d[k] = d.GetValueOrDefault(k) + v;
+        var joined = g.Members.Select(m => (m.UserId, m.JoinedAt)).ToList();
         foreach (var o in orders.Where(o => o.PaymentMethod != PaymentMethods.Fund))
         {
             Add(paid, o.UserId, o.TotalAmount);
-            foreach (var (k, part) in GroupMoney.SplitEqual(o.TotalAmount, memberIds)) Add(owed, k, part);
+            foreach (var (k, part) in GroupMoney.SplitEqual(o.TotalAmount, GroupMoney.MembersAt(joined, o.CreatedAt))) Add(owed, k, part);
         }
         foreach (var e in expenses)
         {
@@ -253,15 +254,57 @@ public class GroupsController(AppDbContext db, RealtimeNotifier realtime, Notifi
 
     /// <summary>Nhật ký hoạt động nhóm, mới nhất trước.</summary>
     [HttpGet("{id:int}/activities")]
-    public async Task<IActionResult> Activities(int id, int page = 1, int pageSize = 20)
+    public async Task<IActionResult> Activities(int id, int? userId, int page = 1, int pageSize = 20)
     {
         var uid = User.GetUserId();
         if (!await db.GroupMembers.AnyAsync(m => m.GroupId == id && m.UserId == uid))
             return StatusCode(403, new { message = "Bạn không ở trong nhóm này" });
-        var q = db.GroupActivities.Where(a => a.GroupId == id).OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
+        var q = db.GroupActivities.Where(a => a.GroupId == id && (userId == null || a.UserId == userId)).OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
             .Select(a => new { a.Id, a.UserId, userName = a.User != null ? a.User.FullName : "Hệ thống", avatarUrl = a.User != null ? a.User.AvatarUrl : null, a.Action, a.CreatedAt });
         var paged = await q.ToPagedAsync(page, pageSize);
         return Ok(paged);
+    }
+
+    /// <summary>
+    /// Thống kê thu / chi theo kỳ: day (từng ngày trong tháng), week (8 tuần gần nhất), month (12 tháng của năm), year (5 năm gần nhất).
+    /// Kèm tổng thu, tổng chi, chi theo danh mục và theo thành viên trong cả khoảng.
+    /// </summary>
+    [HttpGet("{id:int}/stats")]
+    public async Task<IActionResult> Stats(int id, string period = "month", int? year = null, int? month = null)
+    {
+        var uid = User.GetUserId();
+        if (!await db.GroupMembers.AnyAsync(m => m.GroupId == id && m.UserId == uid))
+            return StatusCode(403, new { message = "Bạn không ở trong nhóm này" });
+        if (period is not ("day" or "week" or "month" or "year")) return BadRequest(new { message = "Kỳ thống kê không hợp lệ" });
+        var series = await money.SeriesAsync(id, period, year ?? DateTime.Today.Year, month ?? DateTime.Today.Month);
+        var from = series[0].From;
+        var to = period switch
+        {
+            "day" => from.AddMonths(1), "week" => series[^1].From.AddDays(7),
+            "year" => series[^1].From.AddYears(1), _ => from.AddYears(1),
+        };
+        var byCat = await money.SpendingByCategoryAsync(id, from, to);
+        // Ai đã trả hộ bao nhiêu trong khoảng (đơn không trả bằng quỹ + khoản chi tự ghi)
+        var orderPaid = await db.Orders.Where(o => o.GroupId == id && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Returned
+                                                   && o.PaymentMethod != PaymentMethods.Fund && o.CreatedAt >= from && o.CreatedAt < to)
+            .GroupBy(o => o.UserId).Select(x => new { userId = x.Key, amount = x.Sum(o => o.TotalAmount) }).ToListAsync();
+        var expPaid = await db.GroupExpenses.Where(e => e.GroupId == id && e.Type == ExpenseType.Expense && e.Date >= from && e.Date < to)
+            .GroupBy(e => e.PaidById).Select(x => new { userId = x.Key, amount = x.Sum(e => e.Amount) }).ToListAsync();
+        var ids = orderPaid.Select(x => x.userId).Concat(expPaid.Select(x => x.userId)).Distinct().ToList();
+        var names = await db.Users.Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName);
+        return Ok(new
+        {
+            period, from, to,
+            totalIncome = series.Sum(p => p.Income),
+            totalExpense = series.Sum(p => p.Expense),
+            series = series.Select(p => new { label = p.Label, from = p.From, income = p.Income, expense = p.Expense }),
+            byCategory = byCat.Select(x => new { category = x.Key, amount = x.Value }).OrderByDescending(x => x.amount),
+            byMember = ids.Select(u => new
+            {
+                userId = u, name = names[u],
+                paid = (orderPaid.FirstOrDefault(x => x.userId == u)?.amount ?? 0) + (expPaid.FirstOrDefault(x => x.userId == u)?.amount ?? 0),
+            }).OrderByDescending(x => x.paid),
+        });
     }
 
     /// <summary>Đơn hàng của nhóm trong tháng: mới nhất trước, có phân trang (mặc định 10 đơn/trang).</summary>

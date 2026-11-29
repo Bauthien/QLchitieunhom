@@ -16,7 +16,7 @@ namespace QLChiTieuNhom.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/products")]
-public class ProductsController(AppDbContext db, FileStorageService files) : ControllerBase
+public class ProductsController(AppDbContext db, FileStorageService files, RealtimeNotifier realtime) : ControllerBase
 {
     private const string Folder = "products";
 
@@ -73,6 +73,7 @@ public class ProductsController(AppDbContext db, FileStorageService files) : Con
         p.ImageUrl = await files.SaveImageAsync(form.Image, Folder);
         db.Products.Add(p);
         await db.SaveChangesAsync();
+        await realtime.CatalogChanged("product");
         await db.Entry(p).Reference(x => x.Category).LoadAsync();
         return Ok(ProductDto.From(p));
     }
@@ -96,6 +97,7 @@ public class ProductsController(AppDbContext db, FileStorageService files) : Con
             p.ImageUrl = newUrl;
         }
         await db.SaveChangesAsync();
+        await realtime.CatalogChanged("product");
         await db.Entry(p).Reference(x => x.Category).LoadAsync();
         return Ok(ProductDto.From(p));
     }
@@ -115,6 +117,7 @@ public class ProductsController(AppDbContext db, FileStorageService files) : Con
         files.Delete(p.ImageUrl); // xóa hình ảnh kèm theo
         db.Products.Remove(p);    // CartItems liên quan tự xóa (cascade)
         await db.SaveChangesAsync();
+        await realtime.CatalogChanged("product");
         return Ok(new { message = "Đã xóa sản phẩm" });
     }
 

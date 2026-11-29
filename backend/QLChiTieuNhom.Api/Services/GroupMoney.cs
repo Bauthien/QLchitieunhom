@@ -42,19 +42,20 @@ public class GroupMoney(AppDbContext db, NotificationService notify)
     public async Task<(List<Balance> balances, List<Transfer> transfers)> DebtsAsync(int groupId)
     {
         var members = await db.GroupMembers.Where(m => m.GroupId == groupId)
-            .Select(m => new { m.UserId, m.User!.FullName, m.User.AvatarUrl }).ToListAsync();
+            .Select(m => new { m.UserId, m.User!.FullName, m.User.AvatarUrl, m.JoinedAt }).ToListAsync();
         var memberIds = members.Select(m => m.UserId).ToList();
+        var joined = members.Select(m => (m.UserId, m.JoinedAt)).ToList();
         var paid = new Dictionary<int, decimal>();
         var owed = new Dictionary<int, decimal>();
         void Add(Dictionary<int, decimal> d, int id, decimal v) => d[id] = d.GetValueOrDefault(id) + v;
 
         var orders = await db.Orders.Where(o => o.GroupId == groupId && o.Status != OrderStatus.Cancelled
                                                 && o.Status != OrderStatus.Returned && o.PaymentMethod != PaymentMethods.Fund)
-            .Select(o => new { o.UserId, o.TotalAmount }).ToListAsync();
+            .Select(o => new { o.UserId, o.TotalAmount, o.CreatedAt }).ToListAsync();
         foreach (var o in orders)
         {
             Add(paid, o.UserId, o.TotalAmount);
-            foreach (var (id, part) in SplitEqual(o.TotalAmount, memberIds)) Add(owed, id, part);
+            foreach (var (id, part) in SplitEqual(o.TotalAmount, MembersAt(joined, o.CreatedAt))) Add(owed, id, part);
         }
 
         var expenses = await db.GroupExpenses.Include(e => e.Shares).Where(e => e.GroupId == groupId).ToListAsync();
@@ -97,6 +98,17 @@ public class GroupMoney(AppDbContext db, NotificationService notify)
             if (debt[di].amt < 1) di++;
         }
         return (balances, transfers);
+    }
+
+    /// <summary>
+    /// Ai cùng chịu một đơn hàng của nhóm: những thành viên đã ở trong nhóm lúc đặt đơn
+    /// (người vào sau không phải chịu đơn cũ). Dữ liệu cũ không xác định được thì chia cho mọi thành viên.
+    /// </summary>
+    public static List<int> MembersAt(IEnumerable<(int id, DateTime joinedAt)> members, DateTime at)
+    {
+        var all = members.ToList();
+        var then = all.Where(m => m.joinedAt <= at).Select(m => m.id).ToList();
+        return then.Count > 0 ? then : all.Select(m => m.id).ToList();
     }
 
     /// <summary>Chia đều, phần lẻ (đồng) dồn cho người đầu tiên để tổng luôn khớp.</summary>
@@ -151,5 +163,106 @@ public class GroupMoney(AppDbContext db, NotificationService notify)
             await notify.NotifyAsync(memberIds, "budget", title,
                 $"Đã chi {OrderMoney.Money(spent)} / {OrderMoney.Money(limit)}", $"group:{groupId}");
         }
+    }
+
+    // ===================== Ngân sách cá nhân =====================
+
+    public record PersonalSpending(decimal PersonalOrders, decimal GroupShare, decimal Total, List<(int groupId, string groupName, decimal amount)> ByGroup);
+
+    /// <summary>
+    /// Chi tiêu thật của một người trong khoảng [from, to):
+    /// đơn cá nhân (không thuộc nhóm) + phần mình phải chịu trong các nhóm (đơn nhóm chia cho người có mặt lúc đặt, khoản chi tự ghi theo phần đã chia).
+    /// Đơn trả bằng quỹ nhóm không tính (đã góp quỹ rồi).
+    /// </summary>
+    public async Task<PersonalSpending> PersonalSpendingAsync(int uid, DateTime from, DateTime to)
+    {
+        var personal = await db.Orders.Where(o => o.UserId == uid && o.GroupId == null && o.Status != OrderStatus.Cancelled
+                                                  && o.Status != OrderStatus.Returned && o.CreatedAt >= from && o.CreatedAt < to)
+            .SumAsync(o => (decimal?)o.TotalAmount) ?? 0;
+        var groups = await db.GroupMembers.Where(m => m.UserId == uid).Select(m => new { m.GroupId, m.Group!.Name }).ToListAsync();
+        var byGroup = new List<(int, string, decimal)>();
+        foreach (var g in groups)
+        {
+            var joined = (await db.GroupMembers.Where(m => m.GroupId == g.GroupId).Select(m => new { m.UserId, m.JoinedAt }).ToListAsync())
+                .Select(m => (m.UserId, m.JoinedAt)).ToList();
+            var orders = await db.Orders.Where(o => o.GroupId == g.GroupId && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Returned
+                                                    && o.PaymentMethod != PaymentMethods.Fund && o.CreatedAt >= from && o.CreatedAt < to)
+                .Select(o => new { o.TotalAmount, o.CreatedAt }).ToListAsync();
+            decimal mine = 0;
+            foreach (var o in orders)
+                mine += SplitEqual(o.TotalAmount, MembersAt(joined, o.CreatedAt)).Where(x => x.id == uid).Sum(x => x.part);
+            mine += await db.GroupExpenseShares.Where(x => x.UserId == uid && x.Expense!.GroupId == g.GroupId && x.Expense.Type == ExpenseType.Expense
+                                                          && x.Expense.Date >= from && x.Expense.Date < to)
+                .SumAsync(x => (decimal?)x.Amount) ?? 0;
+            if (mine > 0) byGroup.Add((g.GroupId, g.Name, mine));
+        }
+        var share = byGroup.Sum(x => x.Item3);
+        return new PersonalSpending(personal, share, personal + share, byGroup);
+    }
+
+    /// <summary>Báo khi chi tiêu cá nhân tháng này chạm 80% / vượt 100% ngân sách cá nhân (mỗi mốc một lần mỗi tháng).</summary>
+    public async Task CheckPersonalBudgetAsync(int uid)
+    {
+        var u = await db.Users.FindAsync(uid);
+        if (u == null || u.PersonalMonthlyBudget <= 0) return;
+        var start = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        var spent = (await PersonalSpendingAsync(uid, start, start.AddMonths(1))).Total;
+        var pct = spent / u.PersonalMonthlyBudget * 100;
+        var level = pct >= 100 ? 100 : pct >= 80 ? 80 : 0;
+        if (level == 0) return;
+        var key = $"{start:yyyy-MM}-{level}";
+        // Đã báo mốc này (hoặc mốc cao hơn) trong tháng thì thôi
+        if (u.PersonalBudgetAlert != null && u.PersonalBudgetAlert.StartsWith($"{start:yyyy-MM}-")
+            && int.Parse(u.PersonalBudgetAlert[8..]) >= level) return;
+        u.PersonalBudgetAlert = key;
+        await db.SaveChangesAsync();
+        await notify.NotifyAsync(uid, "budget",
+            level >= 100 ? "Bạn đã vượt ngân sách cá nhân tháng này" : $"Bạn đã dùng {pct:0}% ngân sách cá nhân tháng này",
+            $"Đã chi {OrderMoney.Money(spent)} / {OrderMoney.Money(u.PersonalMonthlyBudget)}", "budget");
+    }
+
+    // ===================== Thống kê theo kỳ =====================
+
+    public record StatPoint(string Label, DateTime From, decimal Income, decimal Expense);
+
+    /// <summary>
+    /// Thu / chi của nhóm theo từng ngày (trong tháng), tuần (8 tuần gần nhất), tháng (12 tháng trong năm), năm (5 năm gần nhất).
+    /// Chi = đơn hàng của nhóm + khoản chi tự ghi. Thu = khoản thu tự ghi + tiền nạp quỹ.
+    /// </summary>
+    public async Task<List<StatPoint>> SeriesAsync(int groupId, string period, int year, int month)
+    {
+        var buckets = new List<(string label, DateTime from, DateTime to)>();
+        switch (period)
+        {
+            case "day":
+                var m0 = new DateTime(year, month, 1);
+                for (var d = m0; d < m0.AddMonths(1); d = d.AddDays(1)) buckets.Add((d.Day.ToString(), d, d.AddDays(1)));
+                break;
+            case "week":
+                var endRef = new DateTime(year, month, 1).AddMonths(1).AddDays(-1);
+                if (endRef > DateTime.Today) endRef = DateTime.Today;
+                var w = endRef.AddDays(-(((int)endRef.DayOfWeek + 6) % 7));
+                for (var i = 7; i >= 0; i--) { var f = w.AddDays(-7 * i); buckets.Add(($"{f:dd/MM}", f, f.AddDays(7))); }
+                break;
+            case "year":
+                for (var y = year - 4; y <= year; y++) buckets.Add((y.ToString(), new DateTime(y, 1, 1), new DateTime(y + 1, 1, 1)));
+                break;
+            default: // month
+                for (var mm = 1; mm <= 12; mm++) buckets.Add(($"T{mm}", new DateTime(year, mm, 1), new DateTime(year, mm, 1).AddMonths(1)));
+                break;
+        }
+        var from = buckets[0].from; var to = buckets[^1].to;
+        var orders = await db.Orders.Where(o => o.GroupId == groupId && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Returned
+                                                && o.CreatedAt >= from && o.CreatedAt < to)
+            .Select(o => new { at = o.CreatedAt, amount = o.TotalAmount }).ToListAsync();
+        var exp = await db.GroupExpenses.Where(e => e.GroupId == groupId && e.Date >= from && e.Date < to)
+            .Select(e => new { at = e.Date, amount = e.Amount, income = e.Type == ExpenseType.Income }).ToListAsync();
+        var topups = await db.GroupFundTransactions.Where(t => t.GroupId == groupId && t.Type == FundTxType.TopUp && t.Status == "Completed"
+                                                               && t.CompletedAt >= from && t.CompletedAt < to)
+            .Select(t => new { at = t.CompletedAt!.Value, amount = t.Amount }).ToListAsync();
+        return buckets.Select(b => new StatPoint(b.label, b.from,
+            exp.Where(e => e.income && e.at >= b.from && e.at < b.to).Sum(e => e.amount) + topups.Where(t => t.at >= b.from && t.at < b.to).Sum(t => t.amount),
+            orders.Where(o => o.at >= b.from && o.at < b.to).Sum(o => o.amount) + exp.Where(e => !e.income && e.at >= b.from && e.at < b.to).Sum(e => e.amount)))
+            .ToList();
     }
 }

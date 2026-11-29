@@ -91,10 +91,10 @@ footer{color:var(--muted);font-size:.88rem;margin-top:36px;border-top:1px solid 
   <a href="#tra-ham"><span class="dot pc"></span>Tra hàm, tệp</a>
   <a href="#chung"><span class="dot pc"></span>Cả nhóm</a>
   <a href="#khac-thay"><span class="dot pc"></span>Khác bài của thầy</a>
-  <a href="#nguoi-1"><span class="dot p1"></span>Người 1: Tài khoản</a>
-  <a href="#nguoi-2"><span class="dot p2"></span>Người 2: Danh mục, sản phẩm</a>
-  <a href="#nguoi-3"><span class="dot p3"></span>Người 3: Trang chủ, giỏ hàng</a>
-  <a href="#nguoi-4"><span class="dot p4"></span>Người 4: Đơn hàng, nhóm</a>
+  <a href="#nguoi-1"><span class="dot p1"></span>Người 1: Tài khoản, tìm kiếm</a>
+  <a href="#nguoi-2"><span class="dot p2"></span>Người 2: Quản trị, realtime</a>
+  <a href="#nguoi-3"><span class="dot p3"></span>Người 3: Mua hàng, quỹ</a>
+  <a href="#nguoi-4"><span class="dot p4"></span>Người 4: Chia tiền, công nợ</a>
 </nav>
 
 <!-- ================= CÁCH THẦY CHẤM ================= -->
@@ -109,21 +109,36 @@ footer{color:var(--muted);font-size:.88rem;margin-top:36px;border-top:1px solid 
     <li><strong>Trả lời không được thì thầy xem kỹ giao diện.</strong> Giao diện phải đầy đủ, không lỗi, không trang trống.</li>
   </ul>
 
-  <h3>Kịch bản demo (khoảng 10 phút)</h3>
-  <p>Đi đúng thứ tự mục của đề để thầy dễ đối chiếu. Mỗi bước có tên người sẽ bị hỏi phần đó.</p>
+  <h3>Cách chia việc</h3>
+  <p>Chia theo mảng nghiệp vụ, tính cả số dòng code (app + server) lẫn độ khó. Ba người đầu mỗi người khoảng 3.500–3.700 dòng; Người 4 ít dòng hơn (~3.000) vì phần đó khó nhất: thuật toán công nợ, 4 cách chia tiền, cảnh báo ngân sách.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Người</th><th>Mảng</th><th>Gồm</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Người 1</strong><br>(trưởng nhóm)</td><td>Tài khoản, phân quyền, bạn bè, tìm kiếm và SQLite</td><td>Đăng ký, OTP email, đăng nhập (mật khẩu, Google, Facebook, Zalo), quên / đổi mật khẩu, hồ sơ (ảnh, đổi email, xóa tài khoản), quản lý người dùng, phân quyền Admin / Member, bạn bè, tìm kiếm không dấu, SQLite (lịch sử tìm kiếm, đã xem gần đây, lưu tạm khi mất mạng), thiết lập cá nhân</td></tr>
+      <tr><td><strong>Người 2</strong></td><td>Quản trị, thông báo, realtime, báo cáo, giao diện</td><td>Danh mục, sản phẩm, upload ảnh, phân trang, trang Tổng quan, cập nhật bản web; Admin xử lý đơn (đổi trạng thái, duyệt trả hàng, hoàn tiền); chuông thông báo; realtime SignalR; nhật ký nhóm; xuất Excel / PDF; giao diện tối; trang chủ tự cập nhật khi admin đổi sản phẩm</td></tr>
+      <tr><td><strong>Người 3</strong></td><td>Mua hàng, thanh toán, quỹ nhóm</td><td>Trang chủ, sản phẩm theo danh mục, chi tiết, giỏ hàng, đặt hàng, thanh toán VietQR / VNPay, đơn của tôi, hủy đơn có lý do, trả hàng kèm ảnh, quỹ nhóm (nạp VietQR, trả đơn bằng quỹ), ngân sách cá nhân</td></tr>
+      <tr><td><strong>Người 4</strong></td><td>Nhóm chi tiêu: chia tiền, công nợ (phần riêng của đề tài)</td><td>Tạo / tham gia nhóm, thêm bạn vào nhóm, phó nhóm, ảnh và thời gian nhóm, thống kê và biểu đồ, ngân sách tháng / tuần / danh mục và cảnh báo, thu chi tự ghi với 4 cách chia, ảnh hóa đơn, tìm và lọc giao dịch, công nợ và trả nợ, thống kê theo ngày / tuần / tháng / năm, chi tiết thành viên</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Kịch bản demo (khoảng 15 phút)</h3>
+  <p>Đi đúng thứ tự mục của đề để thầy dễ đối chiếu, phần nâng cao để cuối. Mỗi bước có tên người sẽ bị hỏi phần đó.</p>
   <ol class="demo">
-    <li>Mở app, giới thiệu mục đích đồ án và sơ đồ App → API → SQL Server. <span class="by p4">Trưởng nhóm</span></li>
+    <li>Mở app, giới thiệu mục đích đồ án và sơ đồ App → API → SQL Server (kèm kênh realtime SignalR). <span class="by p1">Người 1</span></li>
     <li>Đăng ký tài khoản mới bằng Gmail thật → mở Gmail lấy OTP → xác thực. <span class="by p1">Người 1</span></li>
-    <li>Đăng xuất → Quên mật khẩu (nhận OTP) → đặt lại → đăng nhập → Đổi mật khẩu. <span class="by p1">Người 1</span></li>
-    <li>Đăng nhập bằng Google (chạy bản Chrome). <span class="by p1">Người 1</span></li>
-    <li>Đăng nhập Admin → Danh mục: thêm có ảnh, sửa đổi ảnh, xóa danh mục còn sản phẩm (bị chặn). <span class="by p2">Người 2</span></li>
-    <li>Sản phẩm: chuyển trang, thêm có ảnh, sửa ảnh, xóa sản phẩm đã có trong đơn (bị chặn). <span class="by p2">Người 2</span></li>
+    <li>Đăng xuất → Quên mật khẩu (nhận OTP) → đặt lại → đăng nhập → Đổi mật khẩu. Đăng nhập Google (bản Chrome), bấm thử nút Zalo. <span class="by p1">Người 1</span></li>
+    <li>Đăng nhập Admin → Danh mục: thêm có ảnh, sửa đổi ảnh, xóa danh mục còn sản phẩm (bị chặn). Sản phẩm: chuyển trang, thêm, sửa ảnh, xóa sản phẩm đã có trong đơn (bị chặn). <span class="by p2">Người 2</span></li>
     <li>Admin → Người dùng: đổi role, khóa tài khoản. <span class="by p1">Người 1</span></li>
-    <li>Đăng nhập Member → trang chủ, chuyển trang, xem theo danh mục, tìm “ca phe” ra “Cà phê”, chi tiết, sản phẩm liên quan, mục đã xem gần đây. <span class="by p3">Người 3</span></li>
-    <li>Thêm vào giỏ (số trên icon tăng), sửa số lượng, xóa một món. <span class="by p3">Người 3</span></li>
-    <li>Đặt hàng, chọn tính vào nhóm, thanh toán VietQR → mở đơn của tôi, tìm đơn. <span class="by p4">Người 4</span></li>
-    <li>Admin → Đơn hàng: lọc theo ngày, đổi trạng thái từng bước. <span class="by p4">Người 4</span></li>
-    <li>Member → Nhóm: tạo nhóm, mã mời, xem ai đóng thêm, ai được nhận lại. <span class="by p4">Người 4</span></li>
+    <li>Đăng nhập Member (để admin mở ở tab khác) → trang chủ, xem theo danh mục, chi tiết, sản phẩm liên quan. <span class="by p3">Người 3</span></li>
+    <li>Tìm “ca phe” ra “Cà phê”, lịch sử tìm kiếm, mục đã xem gần đây (SQLite); tắt backend vẫn xem được trang chủ. <span class="by p1">Người 1</span></li>
+    <li>Thêm vào giỏ (số trên icon tăng), sửa số lượng, xóa một món → đặt hàng tính vào nhóm, thanh toán VietQR. <span class="by p3">Người 3</span></li>
+    <li>Tab admin hiện ngay “Có đơn hàng mới” (không tải lại trang) → đổi trạng thái → tab khách tự đổi theo. Lọc đơn theo ngày. <span class="by p2">Người 2</span></li>
+    <li>Khách hủy đơn đã xác nhận (chọn lý do); đơn đang giao thì không hủy được; đơn đã nhận → yêu cầu trả hàng kèm ảnh. <span class="by p3">Người 3</span></li>
+    <li>Admin duyệt trả hàng → xác nhận đã hoàn tiền; khách nhận thông báo ở chuông. <span class="by p2">Người 2</span></li>
+    <li>Member → Nhóm: tạo nhóm, mã mời, thêm bạn vào nhóm, chọn phó nhóm, đặt ngân sách. <span class="by p4">Người 4</span></li>
+    <li>Nạp quỹ nhóm bằng VietQR, đặt hàng trả bằng quỹ (quỹ thiếu thì bị chặn). Đặt ngân sách cá nhân, vượt thì có cảnh báo. <span class="by p3">Người 3</span></li>
+    <li>Ghi khoản chi tự ghi chia theo %, xem Công nợ (ai nợ ai, gợi ý trả), báo đã trả → người nhận xác nhận; ngân sách danh mục vượt thì cả nhóm nhận cảnh báo. Đính kèm ảnh hóa đơn, lọc giao dịch, mở Thống kê theo ngày / tháng / năm. <span class="by p4">Người 4</span></li>
+    <li>Nhật ký nhóm, xuất PDF / Excel tháng, bật giao diện tối. <span class="by p2">Người 2</span></li>
   </ol>
 
   <h3>Mở đúng hàm thật nhanh khi thầy hỏi</h3>
@@ -142,47 +157,62 @@ footer{color:var(--muted);font-size:.88rem;margin-top:36px;border-top:1px solid 
   <div class="tbl lookup"><table>
     <thead><tr><th>Chức năng</th><th>Màn hình (tệp → hàm)</th><th>Gọi tiếp</th><th>API trên server</th></tr></thead>
     <tbody>
-      <tr class="grp p1"><td colspan="4">Người 1: Tài khoản và phân quyền</td></tr>
+      <tr class="grp p1"><td colspan="4">Người 1: Tài khoản, phân quyền, bạn bè, tìm kiếm và SQLite</td></tr>
       <tr><td>Đăng ký</td><td><code>screens/auth/register_screen.dart</code> → <code>_submit</code></td><td><code>AuthProvider.register</code> → <code>AuthService.register</code></td><td><code>AuthController.Register</code><br>POST /api/auth/register</td></tr>
       <tr><td>Xác thực email OTP</td><td><code>screens/auth/verify_email_screen.dart</code> → <code>_verify</code>, <code>_resend</code></td><td><code>AuthProvider.verifyEmail</code>, <code>resendOtp</code></td><td><code>AuthController.VerifyEmail</code>, <code>ResendOtp</code>; gửi thư: <code>EmailService.SendOtpAsync</code></td></tr>
       <tr><td>Đăng nhập</td><td><code>screens/auth/login_screen.dart</code> → <code>_login</code></td><td><code>AuthProvider.login</code> → <code>AuthService.login</code></td><td><code>AuthController.Login</code>; tạo JWT: <code>TokenService.CreateToken</code></td></tr>
       <tr><td>Đăng nhập Google / Facebook</td><td><code>login_screen.dart</code> → <code>_google</code>, <code>_facebook</code></td><td><code>AuthService.loginWithGoogle</code> (Firebase lấy ID token)</td><td><code>AuthController.GoogleLogin</code>, <code>FacebookLogin</code>; kiểm token: <code>FirebaseTokenValidator.ValidateAsync</code></td></tr>
+      <tr><td>Đăng nhập Zalo</td><td><code>login_screen.dart</code> → <code>_zalo</code>; nhận kết quả: <code>web/index.html</code> (script đầu trang), <code>AuthProvider.init</code></td><td><code>AuthProvider.startZaloLogin</code>, <code>zaloConfig</code>; <code>core/web/web_nav.dart</code></td><td><code>ZaloAuthController.Start</code>, <code>Callback</code>, <code>Config</code></td></tr>
       <tr><td>Quên mật khẩu</td><td><code>screens/auth/forgot_password_screen.dart</code> → <code>_sendOtp</code>, <code>_reset</code></td><td><code>AuthProvider.forgotPassword</code>, <code>resetPassword</code></td><td><code>AuthController.ForgotPassword</code>, <code>ResetPassword</code></td></tr>
       <tr><td>Đổi mật khẩu</td><td><code>screens/shared/change_password_screen.dart</code> → <code>_submit</code></td><td><code>AuthProvider.changePassword</code></td><td><code>AuthController.ChangePassword</code></td></tr>
-      <tr><td>Đăng xuất</td><td><code>screens/shared/profile_screen.dart</code> → <code>_logout</code></td><td><code>AuthProvider.logout</code> (xóa JWT, xóa SQLite bằng <code>LocalDb.clearAll</code>)</td><td>Không gọi server, chỉ bỏ token</td></tr>
-      <tr><td>Giữ đăng nhập khi mở lại app</td><td><code>main.dart</code> → <code>AuthProvider()..init()</code></td><td><code>AuthService.me</code></td><td><code>AuthController.Me</code> GET /api/auth/me</td></tr>
+      <tr><td>Ảnh đại diện, đổi email, xóa tài khoản</td><td><code>screens/shared/profile_screen.dart</code> → <code>_changeAvatar</code>, <code>_changeEmail</code>, <code>_deleteAccount</code></td><td><code>AuthProvider.updateAvatar</code>, <code>requestEmailChange</code>, <code>confirmEmailChange</code>, <code>deleteAccount</code></td><td><code>AuthController.UpdateAvatar</code>, <code>RequestEmailChange</code>, <code>ConfirmEmailChange</code>, <code>DeleteAccount</code></td></tr>
+      <tr><td>Đăng xuất, giữ đăng nhập</td><td><code>profile_screen.dart</code> → <code>_logout</code>; <code>main.dart</code> → <code>AuthProvider()..init()</code></td><td><code>AuthProvider.logout</code> (bỏ JWT, xóa SQLite, ngắt realtime), <code>AuthService.me</code></td><td><code>AuthController.Me</code> GET /api/auth/me</td></tr>
       <tr><td>Chia giao diện Admin / Member</td><td><code>screens/auth/auth_gate.dart</code> → <code>AuthGate.build</code></td><td><code>AdminShell</code> / <code>MemberShell</code></td><td><code>[Authorize(Roles = Roles.Admin)]</code> + <code>Common/CurrentUserMiddleware.cs</code></td></tr>
       <tr><td>Quản lý người dùng</td><td><code>screens/admin/users/user_list_screen.dart</code> → <code>_create</code>, <code>_changeRole</code>, <code>_toggleLock</code>, <code>_delete</code></td><td><code>AdminService.createUser</code>, <code>updateRole</code>, <code>setLocked</code>, <code>deleteUser</code></td><td><code>AdminUsersController.Create</code>, <code>UpdateRole</code>, <code>UpdateLock</code>, <code>Delete</code></td></tr>
+      <tr><td>Thiết lập cá nhân</td><td><code>screens/shared/settings_screen.dart</code> → <code>SettingsScreen</code></td><td><code>ThemeProvider.setShowPopups</code> (bật / tắt thông báo nổi, lưu trên máy)</td><td>Không gọi server</td></tr>
+      <tr><td>Bạn bè: tìm, mời, đồng ý, hủy</td><td><code>screens/member/friends/friends_screen.dart</code> → <code>_onSearch</code>, <code>_relationButton</code>, <code>_unfriend</code></td><td><code>FriendService.search</code>, <code>sendRequest</code>, <code>accept</code>, <code>deleteRequest</code>, <code>unfriend</code></td><td><code>FriendsController.Search</code>, <code>SendRequest</code>, <code>Accept</code>, <code>DeleteRequest</code>, <code>Unfriend</code></td></tr>
+      <tr><td>Tìm kiếm + lịch sử (SQLite)</td><td><code>screens/member/catalog/search_screen.dart</code> → <code>_search</code>, <code>_saveKeyword</code>, <code>_loadHistory</code></td><td><code>CatalogService.products(search)</code>; <code>LocalDb.addSearch</code>, <code>searchHistory</code></td><td><code>ProductsController.GetAll?search=</code> (không dấu nhờ collation <code>CI_AI</code>)</td></tr>
+      <tr><td>Đã xem gần đây (SQLite)</td><td><code>product_detail_screen.dart</code> → <code>_loadProduct</code> (ghi); <code>home_screen.dart</code> → <code>_loadRecent</code>, <code>_recentList</code>, <code>_clearRecent</code></td><td><code>LocalDb.addRecentProduct</code>, <code>recentProducts</code>, <code>clearRecentProducts</code></td><td>Không gọi server</td></tr>
+      <tr><td>Lưu tạm khi mất mạng</td><td><code>home_screen.dart</code> → <code>_loadAll</code></td><td><code>CatalogService._withOfflineCache</code> → <code>LocalDb</code> bảng <code>api_cache</code></td><td>Lỗi mạng thì đọc bản đã lưu; test: <code>test/local_db_test.dart</code></td></tr>
 
-      <tr class="grp p2"><td colspan="4">Người 2: Danh mục, sản phẩm, ảnh, phân trang</td></tr>
-      <tr><td>Danh sách danh mục</td><td><code>screens/admin/categories/category_list_screen.dart</code> → <code>_load</code></td><td><code>CatalogService.categories</code></td><td><code>CategoriesController.GetAll</code></td></tr>
-      <tr><td>Thêm / sửa danh mục, ảnh</td><td><code>category_list_screen.dart</code> → <code>_openForm</code>; <code>category_form_screen.dart</code> → <code>_save</code>; chọn ảnh: <code>widgets/image_picker_field.dart</code> → <code>_pick</code>, <code>_clear</code></td><td><code>CatalogService.createCategory</code>, <code>updateCategory</code> (gửi multipart)</td><td><code>CategoriesController.Create</code>, <code>Update</code>; lưu ảnh: <code>FileStorageService.SaveImageAsync</code>, <code>Delete</code></td></tr>
-      <tr><td>Xóa danh mục (chặn nếu còn sản phẩm)</td><td><code>category_list_screen.dart</code> → <code>_delete</code></td><td><code>CatalogService.deleteCategory</code></td><td><code>CategoriesController.Delete</code> (trả 409)</td></tr>
-      <tr><td>Danh sách sản phẩm có phân trang</td><td><code>screens/admin/products/product_list_screen.dart</code> → <code>_load</code>; thanh trang: <code>widgets/pagination_bar.dart</code></td><td><code>CatalogService.products</code></td><td><code>ProductsController.GetAll</code>; chia trang: <code>Common/Paging.cs</code> → <code>ToPagedAsync</code></td></tr>
-      <tr><td>Thêm / sửa sản phẩm, ảnh</td><td><code>product_list_screen.dart</code> → <code>_openForm</code>; <code>product_form_screen.dart</code> → <code>_save</code></td><td><code>CatalogService.createProduct</code>, <code>updateProduct</code></td><td><code>ProductsController.Create</code> (bắt buộc ảnh), <code>Update</code> (xóa ảnh cũ)</td></tr>
-      <tr><td>Xóa sản phẩm (chặn nếu đã có trong đơn)</td><td><code>product_list_screen.dart</code> → <code>_delete</code></td><td><code>CatalogService.deleteProduct</code></td><td><code>ProductsController.Delete</code> (409, xóa ảnh kèm theo)</td></tr>
-      <tr><td>Trang tổng quan</td><td><code>screens/admin/dashboard/dashboard_screen.dart</code></td><td><code>AdminService.stats</code></td><td><code>AdminStatsController.Get</code></td></tr>
+      <tr class="grp p2"><td colspan="4">Người 2: Quản trị, thông báo, realtime, báo cáo, giao diện</td></tr>
+      <tr><td>Danh mục: xem, thêm, sửa, ảnh, xóa (chặn nếu còn sản phẩm)</td><td><code>screens/admin/categories/category_list_screen.dart</code> → <code>_load</code>, <code>_openForm</code>, <code>_delete</code>; <code>category_form_screen.dart</code> → <code>_save</code>; <code>widgets/image_picker_field.dart</code></td><td><code>CatalogService.categories</code>, <code>createCategory</code>, <code>updateCategory</code>, <code>deleteCategory</code> (multipart)</td><td><code>CategoriesController</code>; lưu ảnh: <code>FileStorageService.SaveImageAsync</code>, <code>Delete</code></td></tr>
+      <tr><td>Sản phẩm có phân trang: thêm, sửa, xóa (chặn nếu đã bán)</td><td><code>screens/admin/products/product_list_screen.dart</code>, <code>product_form_screen.dart</code> → <code>_save</code>; <code>widgets/pagination_bar.dart</code></td><td><code>CatalogService.products</code>, <code>createProduct</code>, <code>updateProduct</code>, <code>deleteProduct</code></td><td><code>ProductsController</code>; chia trang: <code>Common/Paging.cs</code> → <code>ToPagedAsync</code></td></tr>
+      <tr><td>Trang tổng quan, cập nhật bản web</td><td><code>screens/admin/dashboard/dashboard_screen.dart</code>; <code>screens/admin/system/web_update_dialog.dart</code></td><td><code>AdminService.stats</code>, <code>updateStatus</code>, <code>startUpdate</code></td><td><code>AdminStatsController.Get</code>; <code>AdminSystemController</code>, <code>Services/WebUpdateService.cs</code></td></tr>
+      <tr><td>Admin: danh sách đơn, lọc ngày, chip “Yêu cầu trả hàng”, “Chờ hoàn tiền”</td><td><code>screens/admin/orders/admin_order_list_screen.dart</code> → <code>_load</code>, <code>_pickRange</code></td><td><code>AdminService.orders</code>, <code>orderTodo</code></td><td><code>AdminOrdersController.GetAll</code>, <code>Todo</code></td></tr>
+      <tr><td>Admin: đổi trạng thái, hủy đơn chờ (có lý do)</td><td><code>screens/shared/order_detail_screen.dart</code> → <code>_setStatus</code></td><td><code>AdminService.updateOrderStatus</code>; hộp lý do: <code>widgets/reason_dialog.dart</code></td><td><code>AdminOrdersController.UpdateStatus</code> (bảng <code>Transitions</code>)</td></tr>
+      <tr><td>Admin: duyệt trả hàng, xác nhận hoàn tiền</td><td><code>order_detail_screen.dart</code> → <code>_approveReturn</code>, <code>_rejectReturn</code>, <code>_confirmRefund</code></td><td><code>AdminService.reviewReturn</code>, <code>confirmRefund</code></td><td><code>AdminOrdersController.ReviewReturn</code>, <code>ConfirmRefund</code>; tiền: <code>Services/OrderMoney.cs</code> → <code>RefundIfPaidAsync</code></td></tr>
+      <tr><td>Realtime (đơn, nhóm, bạn bè đổi là màn hình tự cập nhật)</td><td><code>core/network/realtime_service.dart</code> → <code>connect</code>, <code>events</code>; nghe ở <code>admin_shell.dart</code>, <code>member_shell.dart</code>, <code>order_detail_screen.dart</code>…</td><td><code>AuthProvider</code> gọi <code>RealtimeService.connect</code> sau khi đăng nhập</td><td><code>Hubs/AppHub.cs</code> (/hubs/app); gửi tin: <code>Services/RealtimeNotifier.cs</code>; JWT qua <code>access_token</code> trong <code>Program.cs</code></td></tr>
+      <tr><td>Chuông thông báo</td><td><code>screens/shared/notifications_screen.dart</code> → <code>NotificationBell</code>, <code>_open</code></td><td><code>NotificationApi.list</code>, <code>unreadCount</code>, <code>markRead</code>, <code>markAllRead</code></td><td><code>NotificationsController</code>; tạo: <code>Services/NotificationService.NotifyAsync</code></td></tr>
+      <tr><td>Trang chủ tự cập nhật khi admin đổi sản phẩm</td><td><code>home_screen.dart</code> → nghe <code>RealtimeEvent.isCatalog</code></td><td><code>RealtimeService</code> (tin <code>catalogChanged</code>)</td><td><code>CategoriesController</code>, <code>ProductsController</code> → <code>RealtimeNotifier.CatalogChanged</code></td></tr>
+      <tr><td>Nhật ký nhóm</td><td><code>screens/member/groups/group_debts_screen.dart</code> → <code>GroupActivityScreen</code></td><td><code>GroupService.activities</code></td><td><code>GroupsController.Activities</code>; ghi: <code>Services/GroupLog.Add</code></td></tr>
+      <tr><td>Xuất báo cáo Excel / PDF</td><td><code>screens/member/groups/group_detail_screen.dart</code> → <code>_export</code></td><td><code>GroupService.reportLinks</code>; mở tab: <code>openInNewTab</code></td><td><code>GroupReportController.CreateLink</code>, <code>Excel</code>, <code>Pdf</code></td></tr>
+      <tr><td>Giao diện tối</td><td><code>profile_screen.dart</code> (công tắc); <code>core/theme/app_colors.dart</code>, <code>app_theme.dart</code></td><td><code>ThemeProvider.setDark</code> (lưu SharedPreferences, vẽ lại toàn app)</td><td>Không gọi server</td></tr>
 
-      <tr class="grp p3"><td colspan="4">Người 3: Trang chủ, tìm kiếm, SQLite, giỏ hàng</td></tr>
-      <tr><td>Trang chủ (danh mục, sản phẩm mới, phân trang)</td><td><code>screens/member/home/home_screen.dart</code> → <code>_loadAll</code>, <code>_goToPage</code>, <code>_categoryList</code>, <code>_productGrid</code></td><td><code>CatalogService.categories</code>, <code>products</code> (có lưu tạm offline)</td><td><code>CategoriesController.GetAll</code>, <code>ProductsController.GetAll</code></td></tr>
-      <tr><td>Sản phẩm theo danh mục</td><td><code>screens/member/catalog/category_products_screen.dart</code> → <code>_load</code>; <code>paged_products_view.dart</code></td><td><code>CatalogService.products(categoryId)</code></td><td><code>ProductsController.GetAll?categoryId=</code></td></tr>
-      <tr><td>Tìm kiếm + lịch sử</td><td><code>screens/member/catalog/search_screen.dart</code> → <code>_search</code>, <code>_submit</code>, <code>_saveKeyword</code>, <code>_loadHistory</code></td><td><code>CatalogService.products(search)</code>; <code>LocalDb.addSearch</code>, <code>searchHistory</code></td><td><code>ProductsController.GetAll?search=</code> (không dấu nhờ collation <code>CI_AI</code>)</td></tr>
-      <tr><td>Chi tiết, sản phẩm liên quan</td><td><code>screens/member/catalog/product_detail_screen.dart</code> → <code>_loadProduct</code>, <code>_relatedSection</code></td><td><code>CatalogService.product</code>, <code>related</code>; <code>LocalDb.addRecentProduct</code></td><td><code>ProductsController.Get</code>, <code>Related</code></td></tr>
-      <tr><td>Đã xem gần đây (SQLite)</td><td><code>home_screen.dart</code> → <code>_loadRecent</code>, <code>_recentList</code>, <code>_clearRecent</code></td><td><code>LocalDb.recentProducts</code>, <code>clearRecentProducts</code></td><td>Không gọi server</td></tr>
-      <tr><td>Thêm vào giỏ</td><td><code>product_detail_screen.dart</code> → <code>_add</code>; <code>screens/member/cart/cart_actions.dart</code> → <code>addToCart</code></td><td><code>CartProvider.add</code> → <code>OrderService.addToCart</code></td><td><code>CartController.Add</code> (cộng dồn, kiểm tồn kho)</td></tr>
-      <tr><td>Số trên icon giỏ</td><td><code>widgets/common.dart</code> → <code>CartIconButton</code>; <code>member_shell.dart</code></td><td><code>CartProvider.count</code> (tổng số lượng)</td><td><code>CartController.Get</code></td></tr>
-      <tr><td>Xem giỏ, sửa số lượng, xóa</td><td><code>screens/member/cart/cart_screen.dart</code> → <code>_CartItemTile</code> (<code>onChanged</code>, vuốt để xóa)</td><td><code>CartProvider.updateQuantity</code>, <code>remove</code></td><td><code>CartController.Update</code>, <code>Remove</code></td></tr>
-
-      <tr class="grp p4"><td colspan="4">Người 4: Đặt hàng, thanh toán, đơn hàng, nhóm</td></tr>
-      <tr><td>Đặt hàng (checkout)</td><td><code>screens/member/cart/checkout_screen.dart</code> → <code>_placeOrder</code></td><td><code>OrderService.checkout</code>; xong gọi <code>CartProvider.markEmpty</code></td><td><code>OrdersController.Checkout</code></td></tr>
-      <tr><td>Thanh toán VietQR / VNPay</td><td><code>screens/member/cart/payment_screen.dart</code> → <code>_simulate</code>, <code>_done</code></td><td><code>OrderService.paymentInfo</code>, <code>simulatePayment</code></td><td><code>OrdersController.PaymentInfo</code>, <code>SimulatePayment</code>; tạo mã: <code>PaymentQrService.BuildVietQr</code></td></tr>
+      <tr class="grp p3"><td colspan="4">Người 3: Mua hàng, thanh toán, quỹ nhóm</td></tr>
+      <tr><td>Trang chủ, theo danh mục</td><td><code>screens/member/home/home_screen.dart</code> → <code>_loadAll</code>, <code>_goToPage</code>; <code>catalog/category_products_screen.dart</code>, <code>paged_products_view.dart</code></td><td><code>CatalogService.categories</code>, <code>products</code> (có lưu tạm offline)</td><td><code>CategoriesController.GetAll</code>, <code>ProductsController.GetAll</code></td></tr>
+      <tr><td>Chi tiết, sản phẩm liên quan</td><td><code>catalog/product_detail_screen.dart</code> → <code>_loadProduct</code>, <code>_relatedSection</code></td><td><code>CatalogService.product</code>, <code>related</code></td><td><code>ProductsController.Get</code>, <code>Related</code></td></tr>
+      <tr><td>Giỏ hàng, số trên icon</td><td><code>cart/cart_actions.dart</code> → <code>addToCart</code>; <code>cart/cart_screen.dart</code>; <code>widgets/common.dart</code> → <code>CartIconButton</code></td><td><code>CartProvider.add</code>, <code>updateQuantity</code>, <code>remove</code>, <code>count</code></td><td><code>CartController.Add</code>, <code>Update</code>, <code>Remove</code>, <code>Get</code></td></tr>
+      <tr><td>Đặt hàng (số điện thoại theo hồ sơ, trả bằng quỹ nhóm)</td><td><code>screens/member/cart/checkout_screen.dart</code> → <code>_placeOrder</code></td><td><code>OrderService.checkout</code>; xong gọi <code>CartProvider.markEmpty</code></td><td><code>OrdersController.Checkout</code></td></tr>
+      <tr><td>Thanh toán VietQR / VNPay</td><td><code>screens/member/cart/payment_screen.dart</code> → <code>_simulate</code></td><td><code>OrderService.paymentInfo</code>, <code>simulatePayment</code></td><td><code>OrdersController.PaymentInfo</code>, <code>SimulatePayment</code>; tạo mã: <code>PaymentQrService.BuildVietQr</code></td></tr>
       <tr><td>Đơn của tôi, tìm đơn</td><td><code>screens/member/orders/my_orders_screen.dart</code> → <code>_load</code>, <code>_open</code></td><td><code>OrderService.myOrders(search)</code></td><td><code>OrdersController.MyOrders</code></td></tr>
-      <tr><td>Chi tiết đơn, hủy đơn</td><td><code>screens/shared/order_detail_screen.dart</code> → <code>_cancel</code>, <code>_pay</code>, <code>_timeline</code></td><td><code>OrderService.order</code>, <code>cancel</code></td><td><code>OrdersController.Detail</code>, <code>Cancel</code> (trả lại tồn kho)</td></tr>
-      <tr><td>Admin: danh sách, tìm, lọc ngày</td><td><code>screens/admin/orders/admin_order_list_screen.dart</code> → <code>_load</code>, <code>_pickRange</code></td><td><code>AdminService.orders</code></td><td><code>AdminOrdersController.GetAll</code></td></tr>
-      <tr><td>Admin: đổi trạng thái đơn</td><td><code>order_detail_screen.dart</code> → <code>_setStatus</code></td><td><code>AdminService.updateOrderStatus</code></td><td><code>AdminOrdersController.UpdateStatus</code> (bảng <code>Transitions</code>)</td></tr>
+      <tr><td>Hủy đơn có lý do</td><td><code>screens/shared/order_detail_screen.dart</code> → <code>_cancel</code></td><td><code>OrderService.cancel(id, reason)</code>; <code>askReason</code></td><td><code>OrdersController.Cancel</code> (trả tồn kho, hoàn tiền nếu đã trả)</td></tr>
+      <tr><td>Yêu cầu trả hàng kèm ảnh</td><td><code>order_detail_screen.dart</code> → <code>_requestReturn</code>; <code>orders/return_request_screen.dart</code> → <code>_pick</code>, <code>_submit</code></td><td><code>OrderService.requestReturn</code> (multipart nhiều ảnh)</td><td><code>OrdersController.RequestReturn</code></td></tr>
+      <tr><td>Quỹ nhóm: nạp VietQR, lịch sử</td><td><code>groups/group_fund_screen.dart</code> → <code>startTopUp</code>, <code>_TopUpScreen._simulate</code></td><td><code>GroupService.fund</code>, <code>topUp</code>, <code>simulateTopUp</code>, <code>cancelTopUp</code></td><td><code>GroupFundController.Get</code>, <code>TopUp</code>, <code>SimulateTopUp</code>, <code>CancelTopUp</code></td></tr>
+
+      <tr><td>Ngân sách cá nhân, cảnh báo</td><td><code>screens/shared/settings_screen.dart</code> → <code>PersonalBudgetCard._edit</code>; thẻ ở <code>home_screen.dart</code></td><td><code>MeService.budget</code>, <code>setBudget</code></td><td><code>MeController</code>; tính: <code>GroupMoney.PersonalSpendingAsync</code>, <code>CheckPersonalBudgetAsync</code></td></tr>
+      <tr class="grp p4"><td colspan="4">Người 4: Nhóm chi tiêu, chia tiền, công nợ</td></tr>
       <tr><td>Tạo nhóm, tham gia bằng mã</td><td><code>screens/member/groups/group_list_screen.dart</code> → <code>_create</code>, <code>_join</code></td><td><code>GroupService.create</code>, <code>join</code></td><td><code>GroupsController.Create</code>, <code>Join</code></td></tr>
-      <tr><td>Chi tiêu nhóm theo tháng, chia tiền</td><td><code>screens/member/groups/group_detail_screen.dart</code> → <code>_load</code>, <code>_changeMonth</code>, <code>_summary</code>, <code>_chart</code></td><td><code>GroupService.detail</code></td><td><code>GroupsController.Detail</code> (tính <code>sharePerMember</code>, <code>balance</code>)</td></tr>
-      <tr><td>Rời nhóm, xóa thành viên, xóa nhóm</td><td><code>group_detail_screen.dart</code> → <code>_leaveOrDelete</code>, <code>_removeMember</code></td><td><code>GroupService.leave</code>, <code>removeMember</code>, <code>delete</code></td><td><code>GroupsController.Leave</code>, <code>RemoveMember</code>, <code>Delete</code></td></tr>
+      <tr><td>Thống kê tháng, biểu đồ, chia tiền</td><td><code>group_detail_screen.dart</code> → <code>_load</code>, <code>_changeMonth</code>, <code>_summary</code>, <code>_monthlyChart</code>, <code>_chart</code></td><td><code>GroupService.detail</code></td><td><code>GroupsController.Detail</code>; <code>Services/GroupMoney.SpendingByCategoryAsync</code></td></tr>
+      <tr><td>Sửa nhóm, ngân sách tháng / tuần, thời gian, ảnh</td><td><code>group_detail_screen.dart</code> → <code>_editGroup</code>, <code>_changeAvatar</code></td><td><code>GroupService.update</code>, <code>updateAvatar</code></td><td><code>GroupsController.Update</code>, <code>UpdateAvatar</code></td></tr>
+      <tr><td>Ngân sách danh mục, cảnh báo 80% / 100%</td><td><code>group_detail_screen.dart</code> → <code>_editCategoryBudgets</code>, <code>_budgetBar</code></td><td><code>GroupService.setCategoryBudgets</code></td><td><code>GroupsController.SetCategoryBudgets</code>; cảnh báo: <code>GroupMoney.CheckBudgetsAsync</code></td></tr>
+      <tr><td>Thành viên: thêm bạn, phó nhóm, xóa, rời, xóa nhóm</td><td><code>group_detail_screen.dart</code> → <code>_addFriends</code>, <code>_toggleCoAdmin</code>, <code>_removeMember</code>, <code>_leaveOrDelete</code></td><td><code>GroupService.addMembers</code>, <code>setCoAdmin</code>, <code>removeMember</code>, <code>leave</code>, <code>delete</code></td><td><code>GroupsController.AddMembers</code>, <code>SetCoAdmin</code>, <code>RemoveMember</code>, <code>Leave</code>, <code>Delete</code></td></tr>
+      <tr><td>Thu chi tự ghi, 4 cách chia</td><td><code>groups/group_expenses_screen.dart</code> → <code>ExpenseFormScreen._save</code>, <code>_preview</code>, <code>_splitError</code></td><td><code>GroupService.expenses</code>, <code>saveExpense</code>, <code>deleteExpense</code></td><td><code>GroupExpensesController.Create</code>, <code>Update</code>, <code>Delete</code> → <code>Apply</code>, <code>Proportional</code></td></tr>
+      <tr><td>Ảnh hóa đơn</td><td><code>group_expenses_screen.dart</code> → <code>_receiptPicker</code>, <code>_pickReceipt</code></td><td><code>GroupService.uploadReceipt</code>, <code>deleteReceipt</code></td><td><code>GroupExpensesController.UploadReceipt</code>, <code>DeleteReceipt</code></td></tr>
+      <tr><td>Tìm và lọc giao dịch</td><td><code>group_expenses_screen.dart</code> → <code>_filters</code>, <code>_reloadFirstPage</code></td><td><code>GroupService.expenses(search, type, category, paidById)</code></td><td><code>GroupExpensesController.List</code></td></tr>
+      <tr><td>Thống kê ngày / tuần / tháng / năm, biểu đồ đường</td><td><code>groups/group_stats_screen.dart</code> → <code>_lineChart</code>, <code>_shift</code></td><td><code>GroupService.stats</code></td><td><code>GroupsController.Stats</code>; tính: <code>GroupMoney.SeriesAsync</code></td></tr>
+      <tr><td>Chi tiết thành viên, thông báo mới nhất của nhóm</td><td><code>group_detail_screen.dart</code> → <code>_showMember</code>, <code>_newsCard</code></td><td><code>GroupService.activities(userId)</code>, <code>NotificationApi.list(link)</code></td><td><code>GroupsController.Activities?userId=</code>, <code>NotificationsController.List?link=</code></td></tr>
+      <tr><td>Công nợ, gợi ý trả, xác nhận trả nợ</td><td><code>groups/group_debts_screen.dart</code> → <code>_settle</code>, <code>_summary</code></td><td><code>GroupService.debts</code>, <code>settle</code>, <code>confirmSettlement</code>, <code>deleteSettlement</code></td><td><code>GroupDebtsController</code>; tính: <code>GroupMoney.DebtsAsync</code></td></tr>
     </tbody>
   </table></div>
 </section>
@@ -192,43 +222,46 @@ footer{color:var(--muted);font-size:.88rem;margin-top:36px;border-top:1px solid 
   <h2>Phần chung, cả nhóm phải hiểu</h2>
 
   <h3>Mục đích của đồ án</h3>
-  <p>Phòng trọ, câu lạc bộ, lớp học hay phải mua đồ dùng chung rồi chia tiền. Ứng dụng giải quyết hai việc: <strong>đặt mua đồ</strong> (giống một cửa hàng online, đáp ứng đề của thầy) và <strong>theo dõi chi tiêu của cả nhóm</strong> (phần riêng của đề tài): ai đã chi bao nhiêu, mỗi người phải đóng thêm hay được nhận lại bao nhiêu, chi theo danh mục nào, còn bao nhiêu ngân sách tháng.</p>
+  <p>Phòng trọ, câu lạc bộ, lớp học hay phải mua đồ dùng chung rồi chia tiền. Ứng dụng giải quyết hai việc: <strong>đặt mua đồ</strong> (giống một cửa hàng online, đáp ứng đề của thầy) và <strong>quản lý tiền chung của cả nhóm</strong> (phần riêng của đề tài): quỹ nhóm, các khoản tự ghi, chia tiền theo nhiều cách, ai nợ ai, ngân sách và cảnh báo.</p>
 
   <h3>Hệ thống gồm những phần nào</h3>
   <div class="box">
     <div class="flow">
-      <span class="n">App Flutter (điện thoại, web, Windows)</span><span class="a">gửi HTTP, dữ liệu JSON →</span>
+      <span class="n">App Flutter (điện thoại, web, Windows)</span><span class="a">HTTP + JSON, kênh SignalR →</span>
       <span class="n">REST API ASP.NET Core (.NET 10)</span><span class="a">Entity Framework Core →</span>
       <span class="n">SQL Server: QLChiTieuNhomDB</span>
     </div>
     <ul>
-      <li><strong>SQL Server</strong> giữ toàn bộ dữ liệu chính: người dùng, danh mục, sản phẩm, giỏ hàng, đơn hàng, nhóm.</li>
+      <li><strong>SQL Server</strong> giữ toàn bộ dữ liệu chính: người dùng, bạn bè, danh mục, sản phẩm, giỏ hàng, đơn hàng, nhóm, quỹ, khoản thu chi, công nợ, thông báo.</li>
+      <li><strong>SignalR</strong> (kênh realtime): server báo “có thay đổi” cho đúng người liên quan, app tự gọi lại API. Nhờ vậy admin thấy đơn mới ngay, khách thấy trạng thái đổi ngay.</li>
       <li><strong>SQLite trên máy</strong> chỉ giữ dữ liệu riêng của máy đó: lịch sử tìm kiếm, sản phẩm đã xem, bản lưu tạm để mất mạng vẫn xem được trang chủ.</li>
-      <li><strong>Firebase</strong> chỉ dùng cho đăng nhập Google, Facebook. Dữ liệu vẫn nằm ở SQL Server.</li>
+      <li><strong>Firebase</strong> chỉ dùng cho đăng nhập Google, Facebook. Zalo đi thẳng qua server. Dữ liệu vẫn nằm ở SQL Server.</li>
     </ul>
   </div>
 
-  <h3>Một lần bấm nút đi qua những đâu (ví dụ: xem giỏ hàng)</h3>
+  <h3>Một lần bấm nút đi qua những đâu (ví dụ: admin đổi trạng thái đơn)</h3>
   <ol>
-    <li>Màn hình gọi <code>CartProvider.load()</code> → <code>OrderService.cart()</code> → <code>ApiClient.get('/cart')</code>.</li>
-    <li><code>ApiClient</code> gắn header <code>Authorization: Bearer &lt;JWT&gt;</code> rồi gửi tới <code>http://localhost:5080/api/cart</code>.</li>
-    <li>Server kiểm chữ ký JWT (<code>[Authorize]</code>). <code>CurrentUserMiddleware</code> đọc lại role và trạng thái khóa từ database.</li>
-    <li><code>CartController.Get()</code> dùng Entity Framework truy vấn bảng <code>CartItems</code> của đúng người đang đăng nhập, trả JSON.</li>
-    <li>App đổi JSON thành đối tượng <code>Cart</code>, <code>notifyListeners()</code> làm mọi màn hình đang hiển thị giỏ vẽ lại.</li>
+    <li>Màn hình gọi <code>AdminService.updateOrderStatus</code> → <code>ApiClient.put('/admin/orders/5/status')</code>, gắn header <code>Authorization: Bearer &lt;JWT&gt;</code>.</li>
+    <li>Server kiểm chữ ký JWT và role Admin, <code>CurrentUserMiddleware</code> đọc lại role, trạng thái khóa từ database.</li>
+    <li><code>AdminOrdersController.UpdateStatus</code> kiểm bảng <code>Transitions</code>, lưu vào SQL Server trong một transaction.</li>
+    <li>Lưu xong, <code>RealtimeNotifier.OrderChanged</code> gửi tin qua SignalR tới phòng của khách, admin và nhóm; <code>NotificationService</code> thêm thông báo vào chuông.</li>
+    <li>Máy của khách nhận tin, <code>OrderDetailScreen</code> tự gọi lại API và vẽ trạng thái mới, không cần tải lại trang.</li>
   </ol>
 
   <h3>Câu thầy hay hỏi cả nhóm</h3>
   <div class="box">
     <div class="qa"><p class="q">Sao không lưu bằng SQLite như bài trên lớp?</p>
-      <p class="a">Đề bắt buộc dùng REST API C# .NET và SQL Server (có điểm riêng cho phần dùng API). Hơn nữa dữ liệu nhóm phải dùng chung: người A đặt hàng thì người B trong nhóm phải thấy. SQLite nằm trên từng máy nên không chia sẻ được. Đặt logic ở server còn an toàn hơn: giá tiền, tồn kho, quyền admin đều do server kiểm, người dùng không sửa được trên máy mình.</p></div>
+      <p class="a">Đề bắt buộc dùng REST API C# .NET và SQL Server. Hơn nữa dữ liệu nhóm phải dùng chung: người A đặt hàng, ghi khoản chi thì người B trong nhóm phải thấy. SQLite nằm trên từng máy nên không chia sẻ được. Đặt logic ở server còn an toàn hơn: giá tiền, tồn kho, quỹ, quyền admin đều do server kiểm.</p></div>
     <div class="qa"><p class="q">Vậy SQLite trong bài để làm gì?</p>
       <p class="a">Đề cũng bắt buộc SQLite. Nhóm dùng nó cho dữ liệu chỉ thuộc về một máy: lịch sử tìm kiếm, sản phẩm đã xem và bản lưu tạm danh mục, sản phẩm để mất mạng vẫn mở được trang chủ. Đăng xuất thì xóa sạch.</p></div>
+    <div class="qa"><p class="q">Thêm bảng mới thì database cũ của người dùng có phải xóa không?</p>
+      <p class="a">Không. Lần đầu <code>EnsureCreated</code> tạo đủ bảng. Các lần sau <code>Data/SchemaUpgrade.cs</code> chạy câu SQL dạng “nếu chưa có cột / bảng thì thêm”, nên bản mới chạy trên database cũ vẫn giữ nguyên dữ liệu. Chạy nhiều lần cũng không sao.</p></div>
     <div class="qa"><p class="q">Tắt backend thì app thế nào?</p>
-      <p class="a">Mọi chức năng cần dữ liệu đều báo “Không kết nối được máy chủ”. Riêng trang chủ vẫn hiện danh mục, sản phẩm đã lưu tạm trong SQLite.</p></div>
+      <p class="a">Mọi chức năng cần dữ liệu đều báo “Không kết nối được máy chủ”. Trang chủ vẫn hiện danh mục, sản phẩm đã lưu tạm trong SQLite. Kênh realtime tự thử kết nối lại.</p></div>
     <div class="qa"><p class="q">Admin và Member khác nhau ở đâu?</p>
-      <p class="a">Ở cả hai đầu. Trên app, <code>AuthGate</code> đưa admin vào <code>AdminShell</code> (quản lý danh mục, sản phẩm, đơn hàng, người dùng), member vào <code>MemberShell</code> (mua hàng, nhóm). Trên server, API của admin có <code>[Authorize(Roles = Roles.Admin)]</code>, member gọi vào sẽ nhận mã 403.</p></div>
+      <p class="a">Ở cả hai đầu. Trên app, <code>AuthGate</code> đưa admin vào <code>AdminShell</code>, member vào <code>MemberShell</code>. Trên server, API của admin có <code>[Authorize(Roles = Roles.Admin)]</code>, member gọi vào sẽ nhận mã 403. Trong nhóm còn có trưởng nhóm, phó nhóm, thành viên do server kiểm từng thao tác.</p></div>
     <div class="qa"><p class="q">Chạy hệ thống thế nào?</p>
-      <p class="a">Bật backend bằng <code>backend/chay_backend.bat</code> (lần đầu tự tạo database và dữ liệu mẫu), rồi <code>flutter run</code>. Tài khoản mẫu: admin@qlchitieu.com / Admin@123, member@qlchitieu.com / Member@123.</p></div>
+      <p class="a">Bật backend bằng <code>backend/chay_backend.bat</code> (lần đầu tự tạo database và dữ liệu mẫu), rồi <code>flutter run</code>. Chia sẻ cho người khác mở trên trình duyệt thì chạy <code>chia_se_web.bat</code>. Tài khoản mẫu: admin@qlchitieu.com / Admin@123, member@qlchitieu.com / Member@123.</p></div>
   </div>
 </section>
 
@@ -239,60 +272,74 @@ footer{color:var(--muted);font-size:.88rem;margin-top:36px;border-top:1px solid 
   <div class="tbl"><table>
     <thead><tr><th>Bài của thầy</th><th>Đồ án</th><th>Lý do</th><th>Người trả lời</th></tr></thead>
     <tbody>
-      <tr><td>SQLite trên máy, <code>DbHelper</code> tự tạo bảng và INSERT dữ liệu mẫu</td><td>SQL Server qua API, Entity Framework tạo bảng, <code>DbSeeder</code> thêm dữ liệu mẫu</td><td>Đề bắt buộc, dữ liệu dùng chung nhiều máy</td><td>Cả nhóm</td></tr>
+      <tr><td>SQLite trên máy, <code>DbHelper</code> tự tạo bảng và INSERT dữ liệu mẫu</td><td>SQL Server qua API, Entity Framework tạo bảng, <code>DbSeeder</code> thêm dữ liệu mẫu, <code>SchemaUpgrade</code> nâng cấp bảng</td><td>Đề bắt buộc, dữ liệu dùng chung nhiều máy</td><td>Cả nhóm</td></tr>
       <tr><td>Repository <code>static</code> chạy câu SQL trực tiếp</td><td>Service gọi <code>ApiClient</code> (HTTP). Câu truy vấn nằm ở Controller phía server (LINQ)</td><td>Dữ liệu không nằm trên máy nữa</td><td>Cả nhóm</td></tr>
-      <tr><td><code>setState</code> trong từng trang</td><td><code>Provider</code> (<code>AuthProvider</code>, <code>CartProvider</code>), trang vẫn dùng <code>setState</code> cho việc riêng</td><td>Số trên icon giỏ hàng và trạng thái đăng nhập dùng ở nhiều màn hình cùng lúc</td><td>Người 1, 3</td></tr>
+      <tr><td><code>setState</code> trong từng trang</td><td><code>Provider</code> (<code>AuthProvider</code>, <code>CartProvider</code>, <code>ThemeProvider</code>), trang vẫn dùng <code>setState</code> cho việc riêng</td><td>Số trên icon giỏ hàng, trạng thái đăng nhập, chế độ tối dùng ở nhiều màn hình cùng lúc</td><td>Người 1, 3</td></tr>
       <tr><td>Named routes khai báo trong <code>main.dart</code></td><td><code>AuthGate</code> chọn giao diện theo role, các trang mở bằng <code>Navigator.push</code></td><td>Admin và member có hai bộ màn hình khác hẳn nhau</td><td>Người 1</td></tr>
       <tr><td><code>flutter_secure_storage</code> lưu memberId, email, role trên máy</td><td>Chỉ lưu JWT (<code>SharedPreferences</code>). Role do server đọc từ database mỗi lần gọi</td><td>Role lưu trên máy thì sửa được. Server quyết định mới an toàn</td><td>Người 1</td></tr>
       <tr><td><code>bcrypt</code> băm mật khẩu ngay trên app</td><td>BCrypt chạy trên server</td><td>Bảng mật khẩu nằm ở server, app không bao giờ đọc được mật khẩu đã băm</td><td>Người 1</td></tr>
       <tr><td>Ảnh là tệp asset có sẵn</td><td>Admin upload ảnh, server lưu vào <code>wwwroot/uploads</code>, database lưu đường dẫn</td><td>Đề yêu cầu upload, sửa, xóa ảnh</td><td>Người 2</td></tr>
       <tr><td>Lấy hết danh sách một lần</td><td>Phân trang ở server: <code>Skip</code>, <code>Take</code>, trả kèm tổng số trang</td><td>Đề yêu cầu, dữ liệu lớn không tải hết được</td><td>Người 2, 3</td></tr>
+      <tr><td>Màn hình chỉ đổi khi tự tải lại</td><td>SignalR đẩy tin ngay khi dữ liệu đổi, có chuông thông báo</td><td>Nhiều người cùng dùng một nhóm, admin cần thấy đơn mới ngay</td><td>Người 2</td></tr>
       <tr><td>Giỏ hàng trong bảng SQLite trên máy</td><td>Giỏ hàng trong bảng <code>CartItems</code> trên server</td><td>Đăng nhập máy khác vẫn còn giỏ, server kiểm tồn kho</td><td>Người 3</td></tr>
-      <tr><td>Không có thanh toán, không có nhóm</td><td>Mã QR VietQR, trạng thái đơn, nhóm chi tiêu, chia tiền</td><td>Điểm cộng và phần riêng của đề tài</td><td>Người 4</td></tr>
+      <tr><td>Không có thanh toán, hủy, trả hàng</td><td>Mã QR VietQR, hủy đơn có lý do, trả hàng kèm ảnh, hoàn tiền</td><td>Điểm cộng, giống quy trình sàn thương mại điện tử thật</td><td>Người 3, 2</td></tr>
+      <tr><td>Không có nhóm</td><td>Nhóm chi tiêu, quỹ, chia tiền nhiều cách, công nợ, ngân sách</td><td>Phần riêng của đề tài</td><td>Người 4</td></tr>
     </tbody>
   </table></div>
 </section>
 
 <!-- ================= NGƯỜI 1 ================= -->
 <section id="nguoi-1" class="person p1">
-  <p class="who">Người 1</p>
-  <h2>Tài khoản, đăng nhập và phân quyền <span class="tag">Đề mục 1</span></h2>
-  <p>Đăng ký, xác thực email bằng OTP, đăng nhập, quên mật khẩu, đổi mật khẩu, đăng nhập Google, Facebook, quản lý người dùng và role, phân quyền Admin, Member, đăng xuất.</p>
+  <p class="who">Người 1 · trưởng nhóm</p>
+  <h2>Tài khoản, phân quyền, bạn bè, tìm kiếm và SQLite <span class="tag">Đề mục 1, 4</span></h2>
+  <p>Đăng ký, xác thực email bằng OTP, đăng nhập (mật khẩu, Google, Facebook, Zalo), quên mật khẩu, đổi mật khẩu, hồ sơ (ảnh đại diện, đổi email, xóa tài khoản), quản lý người dùng và role, phân quyền Admin / Member, đăng xuất, bạn bè, tìm kiếm không dấu và toàn bộ phần SQLite trên máy. Là người demo mở đầu nên cần nắm luồng chung của cả hệ thống.</p>
 
   <h3>Tệp phải đọc</h3>
   <div class="files box">
-    <div><strong>App</strong><br><code>lib/screens/auth/</code> (cả thư mục)<br><code>lib/providers/auth_provider.dart</code><br><code>lib/core/network/api_client.dart</code><br><code>lib/data/services/auth_service.dart</code><br><code>lib/screens/admin/users/user_list_screen.dart</code><br><code>lib/screens/shared/change_password_screen.dart</code>, <code>profile_screen.dart</code></div>
-    <div><strong>Server</strong><br><code>Controllers/AuthController.cs</code><br><code>Controllers/AdminUsersController.cs</code><br><code>Services/TokenService.cs</code><br><code>Common/CurrentUserMiddleware.cs</code><br><code>Services/EmailService.cs</code>, <code>FirebaseTokenValidator.cs</code><br><code>Program.cs</code> (phần JWT)</div>
+    <div><strong>App</strong><br><code>lib/screens/auth/</code> (cả thư mục)<br><code>lib/providers/auth_provider.dart</code><br><code>lib/core/network/api_client.dart</code><br><code>lib/core/web/web_nav*.dart</code>, <code>web/index.html</code> (script Zalo)<br><code>lib/data/services/auth_service.dart</code>, <code>friend_service.dart</code><br><code>lib/screens/admin/users/user_list_screen.dart</code><br><code>lib/screens/shared/change_password_screen.dart</code>, <code>profile_screen.dart</code><br><code>lib/screens/member/friends/friends_screen.dart</code><br><code>lib/screens/member/catalog/search_screen.dart</code><br><code>lib/data/local/local_db.dart</code><br><code>lib/data/services/catalog_service.dart</code> (<code>_withOfflineCache</code>)<br><code>lib/screens/member/home/home_screen.dart</code> (phần đã xem gần đây)</div>
+    <div><strong>Server</strong><br><code>Controllers/AuthController.cs</code><br><code>Controllers/ZaloAuthController.cs</code><br><code>Controllers/AdminUsersController.cs</code><br><code>Controllers/FriendsController.cs</code>, <code>Models/Friendship.cs</code><br><code>Services/TokenService.cs</code>, <code>EmailService.cs</code>, <code>FirebaseTokenValidator.cs</code><br><code>Common/CurrentUserMiddleware.cs</code><br><code>Program.cs</code> (phần JWT, thứ tự cấu hình)<br><code>Controllers/ProductsController.cs</code> (GetAll có <code>search</code>)<br><code>Data/AppDbContext.cs</code> (<code>UseCollation</code>)<br><br><strong>Test</strong><br><code>test/local_db_test.dart</code></div>
   </div>
 
   <h3>Cơ chế cần nói được</h3>
   <ol>
-    <li><strong>Đăng ký:</strong> server băm mật khẩu bằng BCrypt, tạo mã OTP 6 số (hết hạn sau 10 phút), gửi qua Gmail. Người dùng nhập đúng mã thì <code>IsEmailVerified = true</code> và nhận JWT.</li>
-    <li><strong>Đăng nhập:</strong> <code>BCrypt.Verify</code> so mật khẩu. Đúng thì <code>TokenService</code> tạo JWT chứa id, email, tên, role, hạn 7 ngày, ký bằng khóa <code>Jwt:Key</code>.</li>
-    <li><strong>Giữ đăng nhập:</strong> app lưu JWT vào <code>SharedPreferences</code>. Mở lại app thì <code>AuthProvider.init()</code> gọi <code>/api/auth/me</code> để lấy lại người dùng.</li>
-    <li><strong>Mỗi request:</strong> <code>ApiClient</code> gắn token. Server kiểm chữ ký, rồi <code>CurrentUserMiddleware</code> đọc role và cờ khóa mới nhất từ database.</li>
-    <li><strong>Hết phiên:</strong> server trả 401 thì <code>ApiClient.onUnauthorized</code> gọi <code>logout()</code>, <code>AuthGate</code> tự đưa về trang đăng nhập.</li>
-    <li><strong>Google:</strong> Firebase mở cửa sổ đăng nhập và trả ID token. App gửi token đó lên <code>/api/auth/google</code>. Server kiểm chữ ký bằng khóa công khai của Google, đúng dự án <code>qlchitieunhom-d9d2d</code>, rồi tìm hoặc tạo user theo email và cấp JWT của hệ thống.</li>
+    <li><strong>Đăng ký:</strong> server băm mật khẩu bằng BCrypt, tạo mã OTP 6 số (hết hạn sau 10 phút), gửi qua Gmail. Nhập đúng mã thì <code>IsEmailVerified = true</code> và nhận JWT.</li>
+    <li><strong>Đăng nhập:</strong> <code>BCrypt.Verify</code> so mật khẩu. Đúng thì <code>TokenService</code> tạo JWT chứa id, email, tên, role, hạn 7 ngày, ký bằng khóa <code>Jwt:Key</code>. App lưu JWT vào <code>SharedPreferences</code>, mở lại app thì <code>AuthProvider.init()</code> gọi <code>/api/auth/me</code>.</li>
+    <li><strong>Mỗi request:</strong> <code>ApiClient</code> gắn token. Server kiểm chữ ký, rồi <code>CurrentUserMiddleware</code> đọc role và cờ khóa mới nhất từ database. Server trả 401 thì app tự đăng xuất.</li>
+    <li><strong>Google / Facebook:</strong> Firebase mở cửa sổ đăng nhập và trả ID token. Server kiểm chữ ký bằng khóa công khai của Google, đúng dự án Firebase, rồi tìm hoặc tạo user theo email.</li>
+    <li><strong>Zalo (OAuth v4 + PKCE):</strong> app mở <code>/api/auth/zalo/start</code>. Server tạo chuỗi bí mật <code>code_verifier</code>, gửi Zalo bản băm SHA256 của nó (<code>code_challenge</code>) kèm <code>state</code> ngẫu nhiên (lưu 10 phút trong bộ nhớ). Zalo gọi về <code>callback</code> kèm mã; server đổi mã lấy access token (gửi <code>code_verifier</code> và secret key, cả hai không bao giờ qua trình duyệt), lấy tên, ảnh, cấp JWT, rồi đưa về app kèm <code>#zalo_token=...</code>. Script đầu <code>web/index.html</code> cất kết quả vào sessionStorage trước khi Flutter chạy (Flutter ghi đè phần <code>#</code>).</li>
+    <li><strong>Đổi email:</strong> nhập mật khẩu, OTP gửi tới <em>email mới</em> (chứng minh email đó là của mình), email mới nằm tạm ở <code>PendingEmail</code> đến khi nhập đúng OTP.</li>
+    <li><strong>Xóa tài khoản:</strong> nhập mật khẩu và gõ “XÓA”. Đang là trưởng nhóm thì phải xóa nhóm trước. Đã có đơn hàng / khoản chi thì ẩn danh (tên “Người dùng đã xóa”, bỏ email, số điện thoại, khóa tài khoản) để lịch sử và công nợ của nhóm vẫn đúng; chưa có gì thì xóa hẳn.</li>
+    <li><strong>Bạn bè:</strong> bảng <code>Friendships</code> mỗi cặp một dòng (người gửi, người nhận, Pending / Accepted). Hai người cùng mời nhau thì thành bạn luôn. Tìm kiếm không trả số điện thoại, địa chỉ; không kết bạn được với Admin.</li>
+    <li><strong>Tìm kiếm không dấu:</strong> database đặt collation <code>Latin1_General_100_CI_AI</code> (CI là không phân biệt hoa thường, AI là không phân biệt dấu), nên SQL Server tự coi “ca phe” bằng “Cà phê”. Không phải viết hàm bỏ dấu.</li>
+    <li><strong>SQLite:</strong> 3 bảng <code>search_history</code>, <code>recent_products</code>, <code>api_cache</code>. Điện thoại dùng plugin sqflite, Windows dùng sqflite_common_ffi, web dùng bản WebAssembly. Đăng xuất thì <code>LocalDb.clearAll</code> xóa sạch.</li>
+    <li><strong>Lưu tạm khi mất mạng:</strong> <code>_withOfflineCache</code> gọi API, thành công thì lưu JSON vào <code>api_cache</code>, lỗi mạng thì đọc bản đã lưu. Kết quả tìm kiếm không lưu tạm.</li>
+    <li><strong>Thiết lập cá nhân:</strong> gom giao diện tối, bật / tắt thông báo nổi (lưu SharedPreferences trên máy) và ngân sách cá nhân (lưu trên server) vào một trang.</li>
   </ol>
 
   <h3>Câu hỏi và cách trả lời</h3>
   <div class="box">
     <div class="qa"><p class="q">JWT là gì, sao không dùng session?</p>
       <p class="a">JWT là một chuỗi 3 phần (header, nội dung, chữ ký). Server ký bằng khóa bí mật nên người dùng sửa nội dung (ví dụ đổi role) thì chữ ký sai, server từ chối. Server không phải nhớ ai đang đăng nhập, hợp với API gọi từ nhiều loại thiết bị.</p></div>
-    <div class="qa"><p class="q"><span class="kind">Xóa đi thì sao</span>Bỏ <code>[Authorize(Roles = Roles.Admin)]</code> trên controller admin?</p>
-      <p class="a">Ai biết đường dẫn cũng gọi được API admin, kể cả chưa đăng nhập: xóa sản phẩm, đổi role chính mình thành Admin. Ẩn nút trên app không đủ vì người ta có thể gọi API trực tiếp bằng Postman.</p></div>
     <div class="qa"><p class="q"><span class="kind">Xóa đi thì sao</span><code>CurrentUserMiddleware</code> để làm gì?</p>
       <p class="a">Role nằm sẵn trong JWT và JWT sống 7 ngày. Không có middleware thì admin khóa tài khoản hay hạ role, người đó vẫn dùng quyền cũ đến khi token hết hạn. Middleware đọc lại database mỗi request nên khóa là có hiệu lực ngay.</p></div>
     <div class="qa"><p class="q"><span class="kind">Sao không làm kiểu kia</span>Sao dùng BCrypt mà không dùng MD5 hay SHA256?</p>
       <p class="a">MD5, SHA256 tính rất nhanh nên kẻ gian thử hàng tỷ mật khẩu mỗi giây. BCrypt cố tình chậm và tự thêm chuỗi ngẫu nhiên (salt) vào mỗi mật khẩu, hai người cùng mật khẩu vẫn ra chuỗi băm khác nhau.</p></div>
     <div class="qa"><p class="q">Sao OTP phải lưu “mục đích” (<code>OtpPurpose</code>)?</p>
-      <p class="a">Để mã xác thực email không dùng được cho việc đặt lại mật khẩu và ngược lại. Mã còn có hạn 10 phút và bị xóa sau khi dùng.</p></div>
-    <div class="qa"><p class="q">Sao app không tự gửi email Google lên server mà phải gửi ID token?</p>
-      <p class="a">Nếu server tin email do app gửi, ai cũng gửi email của người khác để đăng nhập thay. ID token do Google ký, server kiểm được là thật.</p></div>
-    <div class="qa"><p class="q">Chưa xác thực email mà đăng nhập thì sao?</p>
-      <p class="a">Server trả 403 với mã <code>EMAIL_NOT_VERIFIED</code> và gửi OTP mới. App mở <code>VerifyEmailScreen</code>.</p></div>
-    <div class="qa"><p class="q">Sao trên Windows bấm Google báo lỗi?</p>
-      <p class="a">Thư viện firebase_auth chỉ hỗ trợ cửa sổ đăng nhập trên web, Android, iOS. Demo Google thì chạy bản Chrome.</p></div>
+      <p class="a">Để mã xác thực email không dùng được cho đặt lại mật khẩu hay đổi email và ngược lại. Mã có hạn 10 phút và bị xóa sau khi dùng.</p></div>
+    <div class="qa"><p class="q"><span class="kind">Sao không làm kiểu kia</span>Zalo sao không để app tự gọi Zalo cho nhanh?</p>
+      <p class="a">Đổi mã lấy token cần Secret Key của ứng dụng Zalo. Để trong app thì ai mở mã nguồn web cũng đọc được. Server giữ secret, còn PKCE bảo đảm mã đăng nhập bị lộ giữa đường cũng vô dụng vì kẻ gian không có <code>code_verifier</code>. <code>state</code> chống người khác giả lời gọi về.</p></div>
+    <div class="qa"><p class="q"><span class="kind">Xóa đi thì sao</span>Bỏ hàm <code>SafeReturnUrl</code> trong Zalo?</p>
+      <p class="a">Kẻ gian gửi link đăng nhập có <code>returnUrl</code> trỏ về trang của họ, đăng nhập xong token bị gửi sang trang lạ. Hàm này chỉ cho quay về chính máy chủ hoặc localhost.</p></div>
+    <div class="qa"><p class="q">Chưa cấu hình App ID Zalo thì bấm nút thế nào?</p>
+      <p class="a">App hỏi <code>/api/auth/zalo/config</code>, chưa bật thì hiện hướng dẫn: tạo ứng dụng ở developers.zalo.me, khai báo Callback URL, điền App ID và Secret Key vào <code>appsettings.Local.json</code>.</p></div>
+    <div class="qa"><p class="q">Sao xóa tài khoản không xóa hẳn mọi thứ?</p>
+      <p class="a">Đơn hàng là chứng từ, khoản chi đã chia cho người khác. Xóa hẳn thì công nợ của cả nhóm sai và khóa ngoại cũng chặn. Ẩn danh vừa bỏ hết thông tin cá nhân vừa giữ số liệu đúng.</p></div>
+    <div class="qa"><p class="q">Vậy SQLite trong bài để làm gì, sao không lưu hết bằng SQLite?</p>
+      <p class="a">Đề bắt buộc SQLite, nhưng dữ liệu chung (đơn hàng, nhóm) phải ở server để nhiều máy cùng thấy. SQLite giữ thứ chỉ thuộc về một máy: lịch sử tìm kiếm, sản phẩm đã xem, bản lưu tạm để mất mạng vẫn mở được trang chủ.</p></div>
+    <div class="qa"><p class="q">Sao đăng xuất phải xóa dữ liệu SQLite?</p>
+      <p class="a">Lịch sử tìm kiếm và sản phẩm đã xem là thông tin riêng. Người sau dùng chung máy không được thấy.</p></div>
+    <div class="qa"><p class="q">Chứng minh SQLite chạy thật?</p>
+      <p class="a">Chạy <code>flutter test test/local_db_test.dart</code>: test mở database SQLite thật, ghi rồi đọc lại cả 3 bảng. Hoặc tắt backend rồi mở lại app: trang chủ vẫn hiện danh mục, sản phẩm đã lưu tạm.</p></div>
     <div class="qa"><p class="q"><span class="kind">Xóa đi thì sao</span>Bỏ <code>ValueKey</code> trong <code>AuthGate</code>?</p>
       <p class="a">Đăng xuất rồi đăng nhập tài khoản khác cùng role, Flutter giữ lại state cũ (giỏ hàng, danh sách) của người trước. Key theo id người dùng buộc dựng lại toàn bộ.</p></div>
   </div>
@@ -301,127 +348,159 @@ footer{color:var(--muted);font-size:.88rem;margin-top:36px;border-top:1px solid 
 <!-- ================= NGƯỜI 2 ================= -->
 <section id="nguoi-2" class="person p2">
   <p class="who">Người 2</p>
-  <h2>Danh mục, sản phẩm, upload ảnh, phân trang <span class="tag">Đề mục 2, 3</span></h2>
-  <p>Phần quản trị của admin: thêm, sửa, xóa danh mục và sản phẩm, upload ảnh, phân trang, trang tổng quan. Thêm phần chia sẻ web qua ngrok và nút Cập nhật.</p>
+  <h2>Quản trị, thông báo, realtime, báo cáo và giao diện <span class="tag">Đề mục 2, 3, 6</span></h2>
+  <p>Phần Admin: danh mục, sản phẩm, upload ảnh, phân trang, trang tổng quan, cập nhật bản web; xử lý đơn hàng (đổi trạng thái, hủy đơn chờ, duyệt trả hàng, xác nhận hoàn tiền). Phần dùng chung: chuông thông báo, kênh realtime SignalR, nhật ký nhóm, xuất báo cáo Excel / PDF, giao diện tối.</p>
 
   <h3>Tệp phải đọc</h3>
   <div class="files box">
-    <div><strong>App</strong><br><code>lib/screens/admin/categories/</code><br><code>lib/screens/admin/products/</code><br><code>lib/screens/admin/dashboard/dashboard_screen.dart</code><br><code>lib/widgets/image_picker_field.dart</code>, <code>pagination_bar.dart</code><br><code>lib/data/services/catalog_service.dart</code> (phần admin)</div>
-    <div><strong>Server</strong><br><code>Controllers/CategoriesController.cs</code><br><code>Controllers/ProductsController.cs</code><br><code>Services/FileStorageService.cs</code><br><code>Common/Paging.cs</code><br><code>Data/AppDbContext.cs</code>, <code>Models/Product.cs</code>, <code>Category.cs</code><br><code>Controllers/AdminStatsController.cs</code><br><code>chia_se_web.bat</code>, <code>Services/WebUpdateService.cs</code></div>
+    <div><strong>App</strong><br><code>lib/screens/admin/</code> (categories, products, dashboard, orders, system, <code>admin_shell.dart</code>)<br><code>lib/screens/shared/order_detail_screen.dart</code> (phần <code>isAdmin</code>)<br><code>lib/screens/shared/notifications_screen.dart</code><br><code>lib/core/network/realtime_service.dart</code><br><code>lib/widgets/image_picker_field.dart</code>, <code>pagination_bar.dart</code>, <code>reason_dialog.dart</code><br><code>lib/data/services/catalog_service.dart</code>, <code>admin_service.dart</code>, <code>notification_service.dart</code><br><code>lib/providers/theme_provider.dart</code><br><code>lib/core/theme/app_colors.dart</code>, <code>app_theme.dart</code></div>
+    <div><strong>Server</strong><br><code>Controllers/CategoriesController.cs</code>, <code>ProductsController.cs</code><br><code>Controllers/AdminOrdersController.cs</code>, <code>AdminStatsController.cs</code><br><code>Controllers/NotificationsController.cs</code>, <code>GroupReportController.cs</code><br><code>Hubs/AppHub.cs</code><br><code>Services/RealtimeNotifier.cs</code>, <code>NotificationService.cs</code>, <code>GroupLog.cs</code>, <code>OrderMoney.cs</code>, <code>FileStorageService.cs</code>, <code>WebUpdateService.cs</code><br><code>Common/Paging.cs</code></div>
   </div>
 
   <h3>Cơ chế cần nói được</h3>
   <ol>
-    <li><strong>Upload:</strong> app gửi <code>multipart/form-data</code>. Server nhận <code>IFormFile</code>, <code>FileStorageService</code> chỉ cho JPG, PNG, GIF, WEBP, tối đa 5MB, đặt tên mới bằng GUID và lưu vào <code>wwwroot/uploads/products</code> hoặc <code>categories</code>. Database chỉ lưu đường dẫn <code>/uploads/...</code>.</li>
-    <li><strong>Sửa ảnh:</strong> lưu ảnh mới trước, thành công rồi mới xóa ảnh cũ.</li>
-    <li><strong>Xóa:</strong> xóa bản ghi thì xóa luôn tệp ảnh. Hàm xóa kiểm đường dẫn phải nằm trong <code>wwwroot</code>.</li>
+    <li><strong>Upload:</strong> app gửi <code>multipart/form-data</code>. <code>FileStorageService</code> chỉ cho JPG, PNG, GIF, WEBP, tối đa 5MB, đặt tên mới bằng GUID, lưu vào <code>wwwroot/uploads/...</code>. Database chỉ lưu đường dẫn. Sửa ảnh thì lưu ảnh mới trước rồi mới xóa ảnh cũ.</li>
     <li><strong>Chặn xóa:</strong> danh mục còn sản phẩm, hoặc sản phẩm đã nằm trong đơn hàng, thì trả 409 kèm câu giải thích.</li>
-    <li><strong>Phân trang:</strong> <code>ToPagedAsync</code> đếm tổng, lấy đúng một trang bằng <code>Skip((page-1)*pageSize).Take(pageSize)</code>, trả <code>items, page, pageSize, totalItems, totalPages</code>. App vẽ thanh số trang từ <code>totalPages</code>.</li>
+    <li><strong>Phân trang:</strong> <code>ToPagedAsync</code> đếm tổng, lấy đúng một trang bằng <code>Skip((page-1)*pageSize).Take(pageSize)</code>, trả <code>items, page, pageSize, totalItems, totalPages</code>.</li>
+    <li><strong>Trạng thái đơn (<code>Transitions</code>):</strong> Chờ xác nhận → Đã xác nhận → Đang giao → Hoàn thành. Admin chỉ hủy được đơn <em>đang chờ</em> và phải nhập lý do. Hoàn thành thì ghi <code>CompletedAt</code> (bắt đầu tính 7 ngày được trả hàng), đơn COD đánh dấu đã thu tiền.</li>
+    <li><strong>Trả hàng và hoàn tiền:</strong> duyệt thì nhập lại kho, đơn thành “Đã trả hàng” và gọi <code>OrderMoney.RefundIfPaidAsync</code>: đơn trả bằng quỹ nhóm hoàn ngay vào quỹ; đơn VietQR / VNPay / COD đã thu thì chờ admin chuyển tiền rồi bấm “Xác nhận đã hoàn tiền”. Từ chối phải có lý do.</li>
+    <li><strong>Realtime:</strong> khi kết nối, <code>AppHub</code> xếp người dùng vào các phòng <code>user-{id}</code>, <code>admins</code>, <code>group-{id}</code>. Lưu dữ liệu xong, <code>RealtimeNotifier</code> gửi tin tới đúng phòng. Tin chỉ báo “có thay đổi”, app tự gọi lại API, nên tin không chứa dữ liệu nhạy cảm. WebSocket không gửi được header nên JWT đi qua <code>?access_token=</code>.</li>
+    <li><strong>Trang chủ tự cập nhật:</strong> admin thêm / sửa / xóa danh mục, sản phẩm thì server gửi <code>catalogChanged</code> cho mọi người đang mở app, trang chủ tự tải lại.</li>
+    <li><strong>Thông báo:</strong> <code>NotificationService.NotifyAsync</code> lưu vào bảng <code>Notifications</code> rồi đẩy qua SignalR. Chuông đếm số chưa đọc, bấm vào mở đúng đơn / nhóm / bạn bè theo cột <code>Link</code>.</li>
+    <li><strong>Báo cáo:</strong> app xin một đường dẫn tạm (token ngẫu nhiên lưu 5 phút) rồi mở tab mới. Excel là tệp CSV có BOM UTF-8 để Excel đọc đúng tiếng Việt; PDF là trang báo cáo tự mở hộp thoại In để “Lưu thành PDF”.</li>
+    <li><strong>Giao diện tối:</strong> màu nền và màu chữ trong <code>AppColors</code> là getter đọc cờ <code>isDark</code>, màu thương hiệu (xanh, cam) giữ nguyên. <code>ThemeProvider.setDark</code> đổi cờ, lưu vào SharedPreferences, dựng lại theme và yêu cầu vẽ lại mọi widget đang hiển thị.</li>
   </ol>
 
   <h3>Câu hỏi và cách trả lời</h3>
   <div class="box">
     <div class="qa"><p class="q"><span class="kind">Sao không làm kiểu kia</span>Sao không lưu ảnh thẳng vào database?</p>
-      <p class="a">Ảnh nặng làm database phình to, sao lưu chậm, mỗi lần đọc sản phẩm phải kéo cả ảnh. Lưu tệp trong thư mục và để server phục vụ như trang web tĩnh (<code>UseStaticFiles</code>) thì nhẹ và trình duyệt còn lưu tạm được.</p></div>
-    <div class="qa"><p class="q">Sao đổi tên ảnh thành GUID?</p>
-      <p class="a">Hai người cùng upload “anh.png” sẽ ghi đè nhau. Tên người dùng gửi lên cũng có thể chứa <code>../</code> để ghi ra ngoài thư mục. GUID là ngẫu nhiên, không trùng.</p></div>
-    <div class="qa"><p class="q"><span class="kind">Xóa đi thì sao</span>Bỏ đoạn kiểm tra danh mục còn sản phẩm?</p>
-      <p class="a">Database vẫn chặn vì khóa ngoại đặt <code>DeleteBehavior.Restrict</code>, nhưng admin sẽ nhận lỗi máy chủ khó hiểu thay vì câu “Danh mục đang có 6 sản phẩm”. Nếu đặt Cascade thì xóa danh mục mất luôn cả sản phẩm.</p></div>
-    <div class="qa"><p class="q">Xóa sản phẩm đã bán thì đơn hàng cũ ra sao?</p>
-      <p class="a">Không cho xóa (409), gợi ý đặt tồn kho bằng 0 để ngừng bán. Ngoài ra mỗi dòng đơn hàng đã lưu sẵn bản sao tên, giá, ảnh lúc mua, nên admin đổi giá sau này thì đơn cũ vẫn đúng số tiền đã trả.</p></div>
-    <div class="qa"><p class="q"><span class="kind">Sao không làm kiểu kia</span>Sao phân trang ở server, không tải hết rồi chia trên app?</p>
-      <p class="a">Tải hết thì 10.000 sản phẩm phải đi qua mạng dù người dùng chỉ xem 10 cái. Server chỉ trả đúng một trang. <code>Math.Clamp</code> giới hạn tối đa 100 dòng mỗi trang để không ai xin cả triệu dòng làm treo server.</p></div>
-    <div class="qa"><p class="q">Sao giá tiền dùng <code>decimal</code> mà không dùng <code>double</code>?</p>
-      <p class="a"><code>double</code> lưu số theo hệ nhị phân nên có sai số (0,1 + 0,2 không đúng bằng 0,3). Tiền phải chính xác tuyệt đối. <code>decimal(18,0)</code> vì tiền Việt không có số lẻ.</p></div>
-    <div class="qa"><p class="q">Tên danh mục trùng thì sao?</p>
-      <p class="a">Bảng có chỉ mục duy nhất trên tên (<code>IsUnique</code>), server báo lỗi, không tạo được hai danh mục trùng tên.</p></div>
+      <p class="a">Ảnh nặng làm database phình to, sao lưu chậm, mỗi lần đọc sản phẩm phải kéo cả ảnh. Lưu tệp và để server phục vụ như trang web tĩnh (<code>UseStaticFiles</code>) thì nhẹ và trình duyệt còn lưu tạm được.</p></div>
+    <div class="qa"><p class="q"><span class="kind">Xóa đi thì sao</span>Bỏ <code>[Authorize(Roles = Roles.Admin)]</code> trên controller admin?</p>
+      <p class="a">Ai biết đường dẫn cũng gọi được API admin: xóa sản phẩm, duyệt hoàn tiền cho mình. Ẩn nút trên app không đủ vì người ta có thể gọi API trực tiếp bằng Postman.</p></div>
+    <div class="qa"><p class="q">Sao admin không được hủy đơn đã xác nhận?</p>
+      <p class="a">Shop đã nhận đơn thì không tự ý hủy của khách. Khách mới là người quyết định hủy (kèm lý do) khi đơn chưa giao. Đơn đang giao thì không ai hủy, nhận hàng rồi mới yêu cầu trả.</p></div>
+    <div class="qa"><p class="q"><span class="kind">Sao không làm kiểu kia</span>Sao dùng SignalR mà không để app hỏi server mỗi vài giây?</p>
+      <p class="a">Hỏi liên tục thì chậm (tối đa vài giây mới thấy) và tốn tài nguyên khi đông người. SignalR giữ một kết nối, server đẩy tin ngay khi có thay đổi. App vẫn giữ cách hỏi định kỳ làm dự phòng khi mất kết nối.</p></div>
+    <div class="qa"><p class="q"><span class="kind">Xóa đi thì sao</span>Bỏ kiểm tra thành viên trong <code>AppHub.WatchGroup</code>?</p>
+      <p class="a">Ai đoán được id nhóm cũng xin vào phòng <code>group-{id}</code> và nghe được nhóm người khác có đơn mới, nạp quỹ lúc nào.</p></div>
+    <div class="qa"><p class="q">Người không ở nhóm có nhận tin của nhóm không?</p>
+      <p class="a">Không. Đã kiểm thử: thành viên nhận tin nạp quỹ, Admin (không ở nhóm) không nhận.</p></div>
+    <div class="qa"><p class="q">Một cảnh báo ngân sách có bị gửi nhiều lần không?</p>
+      <p class="a">Không. Mỗi mốc (80%, 100%) của mỗi kỳ có một khóa riêng trong bảng <code>GroupBudgetAlerts</code> (chỉ mục duy nhất), đã báo rồi thì thôi.</p></div>
+    <div class="qa"><p class="q">Sao link báo cáo không gửi kèm JWT trên địa chỉ?</p>
+      <p class="a">Địa chỉ nằm trong lịch sử trình duyệt, ai xem máy cũng lấy được JWT dùng 7 ngày. Token báo cáo chỉ xem được đúng một báo cáo trong 5 phút.</p></div>
+    <div class="qa"><p class="q">Chế độ tối làm thế nào mà màn hình đang mở cũng đổi màu ngay?</p>
+      <p class="a">Màu là getter nên mỗi lần vẽ lại đọc màu mới. <code>setDark</code> duyệt cây widget, đánh dấu tất cả cần vẽ lại (<code>markNeedsBuild</code>). Lựa chọn lưu trên máy nên mở lại app vẫn giữ.</p></div>
     <div class="qa"><p class="q">Chia sẻ web và nút Cập nhật hoạt động thế nào?</p>
-      <p class="a"><code>chia_se_web.bat</code> dựng bản web Flutter, chép vào <code>wwwroot</code> để backend phục vụ luôn trang, rồi ngrok mở cổng 5080 ra một link https. Nút Cập nhật ở trang Tổng quan gọi API admin, server chạy <code>flutter build web</code> và chép bản mới, nếu có sửa backend thì tự khởi động lại.</p></div>
+      <p class="a"><code>chia_se_web.bat</code> dựng bản web Flutter, chép vào <code>wwwroot</code> để backend phục vụ luôn trang, rồi ngrok mở cổng 5080 ra một link https. Nút Cập nhật ở trang Tổng quan gọi API admin, server chạy <code>flutter build web</code> và chép bản mới.</p></div>
   </div>
 </section>
 
 <!-- ================= NGƯỜI 3 ================= -->
 <section id="nguoi-3" class="person p3">
   <p class="who">Người 3</p>
-  <h2>Trang chủ, tìm kiếm, SQLite và giỏ hàng <span class="tag">Đề mục 4, 5</span></h2>
-  <p>Phía member: trang chủ, sản phẩm theo danh mục, tìm kiếm, chi tiết, sản phẩm liên quan, SQLite trên máy, thêm vào giỏ, số trên icon giỏ, sửa số lượng, xóa khỏi giỏ.</p>
+  <h2>Mua hàng, thanh toán và quỹ nhóm <span class="tag">Đề mục 4, 5, 6</span></h2>
+  <p>Phía khách: trang chủ, sản phẩm theo danh mục, chi tiết, sản phẩm liên quan, giỏ hàng, đặt hàng, thanh toán VietQR / VNPay, đơn của tôi, hủy đơn có lý do, trả hàng kèm ảnh. Cùng mạch tiền bạc: quỹ nhóm (nạp bằng VietQR, đặt hàng trả bằng quỹ, hoàn tiền về quỹ).</p>
 
   <h3>Tệp phải đọc</h3>
   <div class="files box">
-    <div><strong>App</strong><br><code>lib/screens/member/home/home_screen.dart</code><br><code>lib/screens/member/catalog/</code> (cả thư mục)<br><code>lib/screens/member/cart/cart_screen.dart</code>, <code>cart_actions.dart</code><br><code>lib/providers/cart_provider.dart</code><br><code>lib/data/local/local_db.dart</code><br><code>lib/data/services/catalog_service.dart</code>, <code>order_service.dart</code><br><code>lib/widgets/product_card.dart</code>, <code>common.dart</code> (CartIconButton)</div>
-    <div><strong>Server</strong><br><code>Controllers/ProductsController.cs</code> (GetAll, Related)<br><code>Controllers/CartController.cs</code><br><code>Data/AppDbContext.cs</code> (UseCollation, chỉ mục giỏ hàng)<br><br><strong>Test</strong><br><code>test/local_db_test.dart</code></div>
+    <div><strong>App</strong><br><code>lib/screens/member/home/home_screen.dart</code><br><code>lib/screens/member/catalog/</code> (trừ <code>search_screen.dart</code>)<br><code>lib/screens/member/cart/</code> (cả thư mục)<br><code>lib/screens/member/orders/</code> (cả thư mục)<br><code>lib/screens/shared/order_detail_screen.dart</code> (phần khách)<br><code>lib/screens/member/groups/group_fund_screen.dart</code><br><code>lib/providers/cart_provider.dart</code><br><code>lib/data/services/catalog_service.dart</code>, <code>order_service.dart</code>, <code>group_service.dart</code> (phần quỹ)<br><code>lib/widgets/product_card.dart</code>, <code>common.dart</code> (CartIconButton)</div>
+    <div><strong>Server</strong><br><code>Controllers/ProductsController.cs</code> (GetAll, Related)<br><code>Controllers/CartController.cs</code><br><code>Controllers/OrdersController.cs</code><br><code>Controllers/GroupFundController.cs</code><br><code>Services/PaymentQrService.cs</code>, <code>OrderMoney.cs</code><br><code>Models/Order.cs</code>, <code>Group.cs</code> (<code>FundBalance</code>, <code>GroupFundTransaction</code>)<br><code>Data/AppDbContext.cs</code> (chỉ mục giỏ hàng)</div>
   </div>
 
   <h3>Cơ chế cần nói được</h3>
   <ol>
-    <li><strong>Tìm kiếm không dấu:</strong> database đặt collation <code>Latin1_General_100_CI_AI</code>. CI là không phân biệt hoa thường, AI là không phân biệt dấu, nên SQL Server tự coi “ca phe” bằng “Cà phê”. Không phải viết hàm bỏ dấu.</li>
     <li><strong>Sản phẩm liên quan:</strong> cùng danh mục, trừ chính nó, mới nhất trước, có phân trang.</li>
-    <li><strong>SQLite:</strong> 3 bảng <code>search_history</code>, <code>recent_products</code>, <code>api_cache</code>. Trên điện thoại dùng plugin sqflite, Windows dùng sqflite_common_ffi, web dùng bản WebAssembly.</li>
-    <li><strong>Lưu tạm khi mất mạng:</strong> <code>_withOfflineCache</code> gọi API, thành công thì lưu JSON vào <code>api_cache</code>, lỗi mạng thì đọc bản đã lưu. Kết quả tìm kiếm không lưu tạm.</li>
-    <li><strong>Giỏ hàng:</strong> bảng <code>CartItems</code> có chỉ mục duy nhất (UserId, ProductId). Thêm sản phẩm đã có thì cộng dồn số lượng. Mỗi thao tác server trả lại cả giỏ, <code>CartProvider</code> thay bản sao và báo các màn hình vẽ lại.</li>
+    <li><strong>Giỏ hàng:</strong> bảng <code>CartItems</code> có chỉ mục duy nhất (UserId, ProductId), thêm lại thì cộng dồn. Mỗi thao tác server trả cả giỏ, <code>CartProvider</code> báo các màn hình vẽ lại.</li>
+    <li><strong>Checkout:</strong> kiểm phương thức, nhóm, giỏ, tồn kho. Số điện thoại lấy theo hồ sơ (lần đầu chưa có thì lưu số vừa nhập). Tạo đơn, lưu bản sao tên / giá / ảnh, trừ kho, xóa giỏ, trong <strong>một transaction</strong>. Giá lấy từ database, không tin giá app gửi lên.</li>
+    <li><strong>Trừ tồn kho an toàn:</strong> trừ kho bằng câu lệnh có điều kiện “còn đủ hàng” ngay trong database. Hai người cùng đặt món cuối cùng thì chỉ một người thành công, người kia nhận thông báo hết hàng, kho không bao giờ âm (đã kiểm thử bằng hai lệnh đặt hàng chạy song song).</li>
+    <li><strong>Trả bằng quỹ nhóm:</strong> trừ quỹ bằng một câu lệnh có điều kiện “quỹ ≥ tiền đơn”. Không đủ thì từ chối, giỏ và kho giữ nguyên. Hai người đặt cùng lúc cũng không làm quỹ âm.</li>
+    <li><strong>VietQR:</strong> server tạo chuỗi chuẩn EMVCo của NAPAS (mã ngân hàng, số tài khoản, số tiền, nội dung là mã đơn), cuối chuỗi là mã kiểm tra CRC16. App vẽ thành QR, ứng dụng ngân hàng quét được thật.</li>
+    <li><strong>Hủy đơn:</strong> khách hủy được khi đơn <em>chờ xác nhận</em> hoặc <em>đã xác nhận</em>, phải chọn lý do. Đang giao thì không hủy. Hủy thì trả lại tồn kho; đơn đã thanh toán thì được hoàn tiền (quỹ nhóm hoàn ngay).</li>
+    <li><strong>Trả hàng:</strong> đơn hoàn thành, trong 7 ngày, lý do + 1 đến 3 ảnh (lưu <code>uploads/returns</code>). Mỗi đơn gửi một lần, admin duyệt hoặc từ chối.</li>
+    <li><strong>Nạp quỹ nhóm:</strong> tạo lệnh “chờ chuyển khoản” kèm mã VietQR, nội dung <code>NAP QUY NQ...</code>. Ngân hàng báo đã nhận (demo: nút giả lập) thì cộng quỹ bằng câu lệnh cộng thẳng trong database, trong một transaction. Lệnh chưa chuyển thì hủy được.</li>
+    <li><strong>Mục tiêu góp tháng:</strong> bằng ngân sách tháng của nhóm chia đều thành viên. Trang quỹ hiện mỗi người đã góp bao nhiêu / phần của mình, nút nạp tự gợi ý số còn thiếu.</li>
+    <li><strong>Lịch sử quỹ:</strong> bảng <code>GroupFundTransactions</code> ghi mọi lần nạp (NQ), trả đơn bằng quỹ (TT), hoàn tiền về quỹ khi đơn bị hủy / trả hàng (HT).</li>
+    <li><strong>Ngân sách cá nhân:</strong> chi tiêu thật của một người trong tháng = đơn mua riêng + phần mình phải chịu trong các nhóm (không tính đơn trả bằng quỹ). Chạm 80% hoặc vượt thì có thông báo, mỗi mốc một lần mỗi tháng (lưu mốc đã báo ở <code>PersonalBudgetAlert</code>).</li>
   </ol>
 
   <h3>Câu hỏi và cách trả lời</h3>
   <div class="box">
     <div class="qa"><p class="q"><span class="kind">Sao không làm kiểu kia</span>Sao giỏ hàng không lưu SQLite như bài của thầy?</p>
-      <p class="a">Giỏ trên server thì đăng nhập máy khác vẫn còn, và server kiểm được tồn kho khi thêm, khi sửa số lượng. Giỏ trên máy thì người dùng sửa được giá, số lượng trước khi đặt.</p></div>
-    <div class="qa"><p class="q"><span class="kind">Sao không làm kiểu kia</span>Sao dùng Provider mà không chỉ dùng setState?</p>
-      <p class="a"><code>setState</code> chỉ vẽ lại đúng widget gọi nó. Số trên icon giỏ hàng nằm ở thanh điều hướng, trang chủ, trang chi tiết, trang tìm kiếm. Thêm hàng ở trang chi tiết mà muốn icon ở mọi nơi đổi theo thì phải có một nơi giữ dữ liệu chung, đó là <code>CartProvider</code>.</p></div>
+      <p class="a">Giỏ trên server thì đăng nhập máy khác vẫn còn, và server kiểm được tồn kho. Giỏ trên máy thì người dùng sửa được giá, số lượng trước khi đặt.</p></div>
     <div class="qa"><p class="q"><span class="kind">Xóa đi thì sao</span>Bỏ <code>notifyListeners()</code> trong <code>CartProvider</code>?</p>
       <p class="a">Dữ liệu vẫn đổi nhưng màn hình không biết, icon giỏ và danh sách không cập nhật cho đến khi chuyển trang.</p></div>
-    <div class="qa"><p class="q"><span class="kind">Xóa đi thì sao</span>Bỏ chỉ mục duy nhất (UserId, ProductId)?</p>
-      <p class="a">Bấm thêm cùng một sản phẩm hai lần sẽ ra hai dòng riêng thay vì cộng thành số lượng 2. Chỉ mục này cũng chặn trường hợp bấm nhanh hai lần tạo bản ghi trùng.</p></div>
-    <div class="qa"><p class="q">Sửa số lượng lớn hơn hàng còn trong kho thì sao?</p>
-      <p class="a">Server trả 400 “chỉ còn … cái”. App hiện thông báo, số lượng giữ nguyên.</p></div>
-    <div class="qa"><p class="q">Sao đăng xuất phải xóa dữ liệu SQLite?</p>
-      <p class="a">Lịch sử tìm kiếm và sản phẩm đã xem là thông tin riêng. Người sau dùng chung máy không được thấy.</p></div>
-    <div class="qa"><p class="q">Chứng minh SQLite chạy thật?</p>
-      <p class="a">Chạy <code>flutter test test/local_db_test.dart</code>: test mở database SQLite thật, ghi rồi đọc lại cả 3 bảng.</p></div>
+    <div class="qa"><p class="q"><span class="kind">Xóa đi thì sao</span>Bỏ transaction trong <code>Checkout</code>?</p>
+      <p class="a">Nếu lỗi giữa chừng thì quỹ đã trừ mà không có đơn, hoặc có đơn mà chưa trừ kho. Transaction bảo đảm hoặc lưu hết, hoặc không lưu gì.</p></div>
+    <div class="qa"><p class="q"><span class="kind">Sao không làm kiểu kia</span>Sao đơn hàng lưu bản sao tên và giá?</p>
+      <p class="a">Đơn là chứng từ đã chốt. Admin đổi giá sau này thì đơn cũ vẫn giữ đúng số tiền khách đã trả.</p></div>
+    <div class="qa"><p class="q">Sao số điện thoại khi đặt hàng không sửa được?</p>
+      <p class="a">Số điện thoại gắn với tài khoản, đổi trong Tài khoản. Tránh mỗi đơn một số khác nhau làm shop gọi nhầm. Địa chỉ thì vẫn sửa được cho từng đơn.</p></div>
+    <div class="qa"><p class="q">Sao đơn đang giao không cho hủy?</p>
+      <p class="a">Hàng đã rời kho, hủy lúc này shop mất phí ship và hàng. Giống các sàn thương mại điện tử: nhận hàng rồi nếu có vấn đề thì yêu cầu trả hàng.</p></div>
+    <div class="qa"><p class="q">Sao trả hàng bắt buộc có ảnh?</p>
+      <p class="a">Để shop có căn cứ duyệt (hàng hỏng, giao sai). Server chặn khi không có ảnh hoặc quá 3 ảnh; một ảnh lỗi thì xóa luôn các ảnh đã lưu của lần gửi đó.</p></div>
+    <div class="qa"><p class="q">VNPay có thanh toán thật không?</p>
+      <p class="a">Không, đó là đường dẫn sandbox giả lập. VietQR quét được thật, còn nút “Giả lập thanh toán thành công” thay cho thông báo của ngân hàng khi demo.</p></div>
+    <div class="qa"><p class="q"><span class="kind">Sao không làm kiểu kia</span>Sao cộng / trừ quỹ bằng câu lệnh thẳng mà không đọc số dư rồi lưu lại?</p>
+      <p class="a">Đọc rồi lưu thì hai người nạp cùng lúc sẽ ghi đè nhau, mất một lần nạp. Câu lệnh “số dư = số dư + tiền” (và trừ kèm điều kiện “số dư ≥ tiền đơn”) chạy trọn trong database nên không mất, không âm quỹ.</p></div>
+    <div class="qa"><p class="q"><span class="kind">Xóa đi thì sao</span>Bỏ kiểm tra người giả lập phải là người tạo lệnh nạp?</p>
+      <p class="a">Người khác bấm xác nhận hộ lệnh nạp của mình, quỹ được cộng dù chưa ai chuyển tiền. Server chỉ cho đúng người tạo lệnh xác nhận (người khác nhận 404).</p></div>
+    <div class="qa"><p class="q">Sao ngân sách cá nhân không cộng cả đơn nhóm mình đặt?</p>
+      <p class="a">Mình đặt đơn cho cả nhóm thì chỉ một phần là của mình, phần còn lại các bạn trả lại. Tính phần mình thật sự phải chịu mới đúng số tiền mình tiêu.</p></div>
+    <div class="qa"><p class="q">Đơn trả bằng quỹ bị hủy thì tiền về đâu?</p>
+      <p class="a">Về lại quỹ ngay, có dòng “Hoàn tiền” trong lịch sử quỹ. Không phải chờ admin như đơn chuyển khoản.</p></div>
   </div>
 </section>
 
 <!-- ================= NGƯỜI 4 ================= -->
 <section id="nguoi-4" class="person p4">
   <p class="who">Người 4</p>
-  <h2>Đặt hàng, thanh toán, đơn hàng và nhóm chi tiêu <span class="tag">Đề mục 5, 6, phần riêng</span></h2>
-  <p>Checkout, chi tiết và tìm kiếm đơn, mã QR thanh toán, admin đổi trạng thái và lọc đơn theo ngày, nhóm chi tiêu (phần riêng của đề tài, cuối trang đề nói phải tự giải trình để được tính điểm).</p>
+  <h2>Nhóm chi tiêu: chia tiền và công nợ <span class="tag">Phần riêng của đề tài</span></h2>
+  <p>Tạo nhóm, mã mời, thêm bạn vào nhóm, trưởng / phó nhóm, ảnh và thời gian nhóm, thống kê tháng và biểu đồ, ngân sách tháng / tuần / danh mục và cảnh báo, thu chi tự ghi với 4 cách chia, công nợ và trả nợ. Ít dòng code hơn các bạn khác nhưng là phần khó nhất (thuật toán công nợ, chia tiền), và cuối trang đề nói phần riêng phải tự giải trình để được tính điểm, nên đây là phần cần nói chắc nhất.</p>
 
   <h3>Tệp phải đọc</h3>
   <div class="files box">
-    <div><strong>App</strong><br><code>lib/screens/member/cart/checkout_screen.dart</code>, <code>payment_screen.dart</code><br><code>lib/screens/member/orders/my_orders_screen.dart</code><br><code>lib/screens/shared/order_detail_screen.dart</code><br><code>lib/screens/admin/orders/admin_order_list_screen.dart</code><br><code>lib/screens/member/groups/</code> (cả thư mục)</div>
-    <div><strong>Server</strong><br><code>Controllers/OrdersController.cs</code><br><code>Controllers/AdminOrdersController.cs</code><br><code>Controllers/GroupsController.cs</code><br><code>Services/PaymentQrService.cs</code><br><code>Models/Order.cs</code>, <code>Group.cs</code></div>
+    <div><strong>App</strong><br><code>lib/screens/member/groups/</code>: <code>group_list</code>, <code>group_detail</code>, <code>group_expenses</code>, <code>group_debts</code> (quỹ là phần Người 3)<br><code>lib/data/services/group_service.dart</code><br><code>lib/data/models/models.dart</code> (GroupDetail, GroupExpense, GroupDebts)</div>
+    <div><strong>Server</strong><br><code>Controllers/GroupsController.cs</code><br><code>Controllers/GroupExpensesController.cs</code><br><code>Controllers/GroupDebtsController.cs</code><br><code>Services/GroupMoney.cs</code><br><code>Models/Group.cs</code>, <code>GroupFinance.cs</code></div>
   </div>
 
   <h3>Cơ chế cần nói được</h3>
   <ol>
-    <li><strong>Checkout:</strong> kiểm phương thức thanh toán, nếu chọn nhóm thì kiểm người đặt có trong nhóm, giỏ không trống, đủ tồn kho. Tạo <code>Order</code> và các <code>OrderItem</code> (lưu bản sao tên, giá, ảnh), trừ tồn kho, xóa giỏ. Tất cả nằm trong <strong>một lần</strong> <code>SaveChangesAsync()</code>, Entity Framework bọc vào một transaction: hoặc lưu hết, hoặc không lưu gì.</li>
-    <li><strong>Giá lấy từ database</strong>, không lấy từ app gửi lên, nên không ai đặt được hàng với giá tự sửa.</li>
-    <li><strong>Mã đơn:</strong> <code>DH</code> + ngày (yyMMdd) + 4 số ngẫu nhiên, sinh lại nếu trùng, cột có chỉ mục duy nhất.</li>
-    <li><strong>Trạng thái:</strong> Chờ xác nhận → Đã xác nhận → Đang giao → Hoàn thành. Có thể hủy trước khi hoàn thành. Danh sách bước được phép nằm trong <code>Transitions</code>. Hủy thì <code>RestoreStockAsync</code> cộng lại tồn kho. Hoàn thành đơn COD thì đánh dấu đã thu tiền. Member chỉ tự hủy được đơn đang chờ và chưa thanh toán.</li>
-    <li><strong>VietQR:</strong> server tạo chuỗi theo chuẩn EMVCo của NAPAS (mỗi trường dạng mã, độ dài, giá trị: mã ngân hàng, số tài khoản, số tiền, nội dung là mã đơn), cuối chuỗi là mã kiểm tra CRC16. App vẽ thành QR, ứng dụng ngân hàng quét ra sẵn số tiền và nội dung.</li>
-    <li><strong>Nhóm:</strong> tạo nhóm sinh mã mời 6 ký tự. Khi đặt hàng chọn “Tính vào chi tiêu nhóm”. Trang nhóm tính theo tháng: tổng chi (bỏ đơn đã hủy), phần mỗi người = tổng chia số thành viên, <code>balance</code> = đã chi trừ phần của mình (dương là được nhận lại, âm là phải đóng thêm), chi theo danh mục, so với ngân sách tháng.</li>
+    <li><strong>Quyền trong nhóm:</strong> trưởng nhóm làm được tất cả; phó nhóm (<code>IsCoAdmin</code>) sửa nhóm, ngân sách, ảnh, thêm / xóa thành viên thường, sửa khoản chi của người khác; thành viên thường chỉ sửa khoản mình tạo hoặc mình trả. Server kiểm từng thao tác (<code>CanManage</code>).</li>
+    <li><strong>Chi tiêu tháng:</strong> đơn hàng của nhóm (bỏ đơn hủy, đơn trả hàng) cộng khoản chi tự ghi. Theo danh mục: đơn tính theo danh mục sản phẩm, khoản tự ghi theo danh mục đã chọn. Biểu đồ 6 tháng có đường kẻ ngân sách.</li>
+    <li><strong>4 cách chia:</strong> chia đều (phần lẻ dồn cho người đầu để tổng khớp đến từng đồng); theo số tiền (tổng phải bằng số tiền); theo % (tổng phải 100%); theo phần (A 2 phần, B 1 phần). Server tự tính số tiền từng người, không tin số app gửi lên.</li>
+    <li><strong>Công nợ (<code>GroupMoney.DebtsAsync</code>):</strong> mỗi người: đã trả hộ − phải chịu + đã trả nợ − đã nhận. Đơn trả bằng quỹ không tính cho ai. Khoản thu (bán ve chai) ngược chiều khoản chi: người giữ tiền nợ lại mọi người. Tổng của cả nhóm luôn bằng 0.</li>
+    <li><strong>Người vào nhóm sau:</strong> mỗi đơn hàng chỉ chia cho những người đã ở trong nhóm lúc đặt đơn (<code>GroupMoney.MembersAt</code> so <code>JoinedAt</code> với ngày đặt), nên người mới vào không phải trả phần của đơn cũ.</li>
+    <li><strong>Gợi ý trả nợ:</strong> người nợ nhiều nhất trả cho người được nhận nhiều nhất, lặp đến hết, ra ít lần chuyển khoản nhất có thể.</li>
+    <li><strong>Trả nợ:</strong> người nợ bấm “Tôi đã trả” (chờ xác nhận), người nhận bấm “Đã nhận” thì mới trừ nợ. Người nhận tự ghi “đã nhận” thì trừ luôn.</li>
+    <li><strong>Thống kê theo kỳ (<code>SeriesAsync</code>):</strong> chia thời gian thành từng ngày trong tháng, 8 tuần gần nhất, 12 tháng trong năm hoặc 5 năm gần nhất; mỗi khoảng cộng chi (đơn hàng + khoản chi) và thu (khoản thu + tiền nạp quỹ). App vẽ biểu đồ đường thu - chi, kèm chi theo danh mục và ai trả hộ nhiều nhất.</li>
+    <li><strong>Ảnh hóa đơn, tìm và lọc:</strong> lưu khoản trước rồi gửi ảnh (multipart) vào <code>uploads/receipts</code>; xóa khoản thì xóa luôn ảnh. Danh sách lọc được theo nội dung, loại thu / chi, danh mục, người trả, cả tháng hoặc cả năm.</li>
+    <li><strong>Ngân sách và cảnh báo:</strong> sau mỗi đơn / khoản chi, <code>CheckBudgetsAsync</code> so chi tiêu tháng, tuần (thứ Hai đến Chủ nhật) và từng danh mục với hạn mức. Chạm 80% hoặc vượt 100% thì cả nhóm nhận thông báo, mỗi mốc một lần mỗi kỳ.</li>
   </ol>
 
   <h3>Câu hỏi và cách trả lời</h3>
   <div class="box">
-    <div class="qa"><p class="q"><span class="kind">Xóa đi thì sao</span>Tách thành nhiều lần <code>SaveChanges</code> (lưu đơn trước, trừ kho sau)?</p>
-      <p class="a">Nếu lỗi giữa chừng thì có đơn mà chưa trừ kho, hoặc trừ kho mà giỏ chưa xóa. Một lần lưu duy nhất bảo đảm dữ liệu không bị nửa vời.</p></div>
-    <div class="qa"><p class="q"><span class="kind">Sao không làm kiểu kia</span>Sao đơn hàng lưu bản sao tên và giá, không nối sang bảng sản phẩm?</p>
-      <p class="a">Đơn là chứng từ đã chốt. Admin đổi giá hay tên sản phẩm sau này thì đơn cũ vẫn phải giữ đúng số tiền khách đã trả.</p></div>
-    <div class="qa"><p class="q"><span class="kind">Xóa đi thì sao</span>Bỏ bảng <code>Transitions</code>?</p>
-      <p class="a">Admin chuyển được đơn đã hủy thành hoàn thành, hoặc nhảy từ chờ xác nhận sang hoàn thành. Tồn kho và trạng thái thanh toán sẽ sai.</p></div>
-    <div class="qa"><p class="q">Hai người cùng đặt món cuối cùng thì sao?</p>
-      <p class="a">Mỗi request đều kiểm tồn kho, nhưng nếu hai request đến gần như cùng lúc thì cả hai có thể qua bước kiểm tra. Đây là hạn chế đã biết. Cách sửa là thêm cột phiên bản (<code>RowVersion</code>) cho sản phẩm để Entity Framework phát hiện xung đột, hoặc trừ kho bằng câu lệnh có điều kiện tồn kho đủ.</p></div>
-    <div class="qa"><p class="q">VNPay có thanh toán thật không?</p>
-      <p class="a">Không. Đó là đường dẫn sandbox giả lập, chưa có chữ ký bảo mật. Muốn thật phải đăng ký tài khoản sandbox của VNPay để lấy mã cửa hàng và khóa bí mật. VietQR thì quét được thật, còn nút “Giả lập thanh toán thành công” thay cho thông báo của ngân hàng khi demo.</p></div>
-    <div class="qa"><p class="q">Tìm kiếm và lọc đơn theo ngày làm thế nào?</p>
-      <p class="a">API admin nhận <code>search</code>, <code>status</code>, <code>from</code>, <code>to</code> rồi thêm điều kiện <code>Where</code> tương ứng trước khi phân trang. App chọn khoảng ngày bằng <code>showDateRangePicker</code>.</p></div>
-    <div class="qa"><p class="q">Xóa nhóm thì đơn hàng của nhóm có mất không?</p>
-      <p class="a">Không. Khóa ngoại đặt <code>SetNull</code>: đơn vẫn còn, chỉ không còn gắn với nhóm. Thành viên nhóm thì xóa theo (Cascade).</p></div>
+    <div class="qa"><p class="q">Ví dụ cách chia và công nợ?</p>
+      <p class="a">Nhóm 3 người. A trả tiền điện 300.000 chia đều, B trả vé xe 90.000 chia 50% A, 25% B, 25% C. A: trả 300.000, chịu 100.000 + 45.000 → được nhận lại 155.000. B: trả 90.000, chịu 100.000 + 22.500 → nợ 32.500. C: chịu 100.000 + 22.500 → nợ 122.500. Tổng 155.000 − 32.500 − 122.500 = 0. Gợi ý: C trả A 122.500, B trả A 32.500.</p></div>
+    <div class="qa"><p class="q"><span class="kind">Sao không làm kiểu kia</span>Sao chia đều 100.000 cho 3 người ra 33.334 + 33.333 + 33.333?</p>
+      <p class="a">Chia ra 33.333,33 không trả được bằng tiền Việt. Làm tròn xuống rồi dồn phần lẻ cho một người để tổng đúng 100.000, không thừa không thiếu đồng nào.</p></div>
+    <div class="qa"><p class="q"><span class="kind">Xóa đi thì sao</span>Bỏ bước người nhận xác nhận trả nợ?</p>
+      <p class="a">Ai cũng tự bấm “đã trả” để xóa nợ của mình dù chưa chuyển tiền. Phải người nhận xác nhận mới công bằng.</p></div>
+    <div class="qa"><p class="q"><span class="kind">Xóa đi thì sao</span>Bỏ <code>MembersAt</code>, chia đơn cho mọi thành viên hiện tại?</p>
+      <p class="a">Người vừa vào nhóm hôm nay bị tính phần tiền của các đơn tháng trước, công nợ sai. Đã kiểm thử: người vào sau có công nợ 0 với đơn cũ, đơn đặt sau khi vào thì chia đều.</p></div>
+    <div class="qa"><p class="q">Thu trong thống kê gồm những gì?</p>
+      <p class="a">Khoản thu tự ghi (bán ve chai, tiền cọc trả lại...) cộng tiền thành viên nạp vào quỹ. Chi gồm đơn hàng của nhóm và khoản chi tự ghi, bỏ đơn đã hủy hoặc trả hàng.</p></div>
+    <div class="qa"><p class="q">Sao đơn trả bằng quỹ không tính vào công nợ?</p>
+      <p class="a">Tiền đó đã lấy từ quỹ chung mọi người góp, không ai trả hộ ai. Phần góp quỹ được theo dõi riêng ở trang Quỹ (đã góp / mục tiêu tháng).</p></div>
+    <div class="qa"><p class="q">Thành viên rời nhóm hoặc xóa tài khoản thì công nợ cũ ra sao?</p>
+      <p class="a">Vẫn còn. Công nợ tính trên tất cả người có dính khoản cũ, kể cả người đã rời (hiện tên “Người dùng đã xóa” nếu đã xóa tài khoản), nên không ai “trốn nợ” bằng cách rời nhóm.</p></div>
+    <div class="qa"><p class="q"><span class="kind">Xóa đi thì sao</span>Bỏ kiểm tra “chỉ thêm được bạn bè” khi thêm thành viên?</p>
+      <p class="a">Ai cũng kéo người lạ vào nhóm của mình rồi ghi khoản chi bắt họ chịu. Thêm bằng mã mời thì người đó tự đồng ý; thêm thẳng thì phải là bạn bè.</p></div>
+    <div class="qa"><p class="q">Sao xóa nhóm khi quỹ còn tiền bị chặn?</p>
+      <p class="a">Xóa nhóm thì mất luôn quỹ, tiền mọi người góp không biết về đâu. Phải dùng hết hoặc chia lại trước.</p></div>
     <div class="qa"><p class="q">Một người tham gia một nhóm hai lần được không?</p>
       <p class="a">Không. Bảng <code>GroupMembers</code> dùng khóa chính kép (GroupId, UserId), server còn kiểm trước và trả 409.</p></div>
-    <div class="qa"><p class="q">Ví dụ cách chia tiền?</p>
-      <p class="a">Nhóm 3 người, tháng này A chi 600.000, B chi 300.000, C chưa chi. Tổng 900.000, mỗi người 300.000. A được nhận lại 300.000, B đủ, C phải đóng 300.000.</p></div>
   </div>
 </section>
 
@@ -433,7 +512,7 @@ footer{color:var(--muted);font-size:.88rem;margin-top:36px;border-top:1px solid 
     <li>Thử tự xóa một dòng quan trọng (ví dụ <code>notifyListeners()</code> hay <code>[Authorize]</code>), chạy lại xem hỏng gì, rồi hoàn tác. Tự thấy thì trả lời chắc hơn học thuộc.</li>
     <li>Ai cũng phải trả lời được phần chung và bảng “Khác bài của thầy”.</li>
   </ul>
-  <div class="warn"><strong>Nói thật những gì chưa làm.</strong> Chưa có đăng nhập Zalo. VNPay chỉ là giả lập. Facebook cần cấu hình thêm trên Meta mới chạy. Thầy hỏi thì nói rõ, kèm hướng làm tiếp, sẽ tốt hơn trả lời vòng vo.</div>
+  <div class="warn"><strong>Nói thật những gì chưa làm.</strong> Đăng nhập Zalo đã làm xong nhưng cần App ID của Zalo mới chạy thật (chưa có thì bấm nút sẽ hiện hướng dẫn). VNPay và nút “đã chuyển khoản” của quỹ chỉ là giả lập. Xuất Excel là tệp .csv (Excel mở được), PDF là trang in “Lưu thành PDF”. Đã chạy thử trên bản web; bản Android, Windows chưa thử lại sau các đợt bổ sung. Facebook cần cấu hình thêm trên Meta mới chạy. Thầy hỏi thì nói rõ, kèm hướng làm tiếp, sẽ tốt hơn trả lời vòng vo.</div>
 </section>
 
 <footer>Tài liệu dựa trên mã nguồn trong <code>D:\duanfullter\do_an\qlchitieunhom</code> (nhánh develop) và bài <code>trek_bikes_app</code> trên lớp.</footer>

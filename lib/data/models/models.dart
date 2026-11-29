@@ -438,6 +438,7 @@ class GroupMemberStat {
   final double balance;
   final bool isCoAdmin;
   final String? avatarUrl;
+  final DateTime? joinedAt;
 
   /// Chữ cái đầu của tên (ảnh đại diện giữ chỗ).
   String get initials => name.trim().isEmpty ? '?' : name.trim().split(' ').last[0].toUpperCase();
@@ -452,6 +453,7 @@ class GroupMemberStat {
     required this.balance,
     this.isCoAdmin = false,
     this.avatarUrl,
+    this.joinedAt,
   });
 
   factory GroupMemberStat.fromJson(Map<String, dynamic> j) => GroupMemberStat(
@@ -464,6 +466,7 @@ class GroupMemberStat {
         balance: _d(j['balance']),
         isCoAdmin: j['isCoAdmin'] ?? false,
         avatarUrl: j['avatarUrl'],
+        joinedAt: j['joinedAt'] == null ? null : _dt(j['joinedAt']),
       );
 }
 
@@ -774,6 +777,7 @@ class GroupExpense {
   final DateTime date;
   final String splitMode; // Equal / Exact / Percent / Shares
   final String? note;
+  final String? receiptUrl;
   final int createdById;
   final List<ExpenseShare> shares;
 
@@ -788,6 +792,7 @@ class GroupExpense {
     required this.date,
     required this.splitMode,
     this.note,
+    this.receiptUrl,
     required this.createdById,
     required this.shares,
   });
@@ -805,6 +810,7 @@ class GroupExpense {
         date: _dt(j['date']),
         splitMode: j['splitMode'] ?? 'Equal',
         note: j['note'],
+        receiptUrl: j['receiptUrl'],
         createdById: j['createdById'],
         shares: ((j['shares'] as List?) ?? []).map((e) => ExpenseShare.fromJson(e)).toList(),
       );
@@ -914,5 +920,70 @@ class AppNotification {
         link: j['link'],
         isRead: j['isRead'] ?? false,
         createdAt: _dt(j['createdAt']),
+      );
+}
+
+// ===================== Ngân sách cá nhân, thống kê =====================
+
+/// Ngân sách cá nhân tháng: hạn mức, đã chi (đơn riêng + phần mình chịu trong các nhóm).
+class PersonalBudget {
+  final int month;
+  final int year;
+  final double monthlyLimit;
+  final double spent;
+  final double personalOrders;
+  final double groupShare;
+  final List<({int groupId, String groupName, double amount})> byGroup;
+
+  PersonalBudget({
+    required this.month,
+    required this.year,
+    required this.monthlyLimit,
+    required this.spent,
+    required this.personalOrders,
+    required this.groupShare,
+    required this.byGroup,
+  });
+
+  double get ratio => monthlyLimit > 0 ? spent / monthlyLimit : 0;
+
+  factory PersonalBudget.fromJson(Map<String, dynamic> j) => PersonalBudget(
+        month: j['month'],
+        year: j['year'],
+        monthlyLimit: _d(j['monthlyLimit']),
+        spent: _d(j['spent']),
+        personalOrders: _d(j['personalOrders']),
+        groupShare: _d(j['groupShare']),
+        byGroup: ((j['byGroup'] as List?) ?? [])
+            .map((g) => (groupId: g['groupId'] as int, groupName: g['groupName'] as String, amount: _d(g['amount'])))
+            .toList(),
+      );
+}
+
+/// Thống kê thu / chi của nhóm theo ngày, tuần, tháng, năm.
+class GroupStats {
+  final String period;
+  final double totalIncome;
+  final double totalExpense;
+  final List<({String label, double income, double expense})> series;
+  final List<MapEntry<String, double>> byCategory;
+  final List<({int userId, String name, double paid})> byMember;
+
+  GroupStats({
+    required this.period,
+    required this.totalIncome,
+    required this.totalExpense,
+    required this.series,
+    required this.byCategory,
+    required this.byMember,
+  });
+
+  factory GroupStats.fromJson(Map<String, dynamic> j) => GroupStats(
+        period: j['period'],
+        totalIncome: _d(j['totalIncome']),
+        totalExpense: _d(j['totalExpense']),
+        series: (j['series'] as List).map((p) => (label: p['label'] as String, income: _d(p['income']), expense: _d(p['expense']))).toList(),
+        byCategory: (j['byCategory'] as List).map((c) => MapEntry(c['category'] as String, _d(c['amount']))).toList(),
+        byMember: (j['byMember'] as List).map((m) => (userId: m['userId'] as int, name: m['name'] as String, paid: _d(m['paid']))).toList(),
       );
 }

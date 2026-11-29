@@ -22,6 +22,8 @@ import '../friends/friends_screen.dart';
 import 'group_debts_screen.dart';
 import 'group_expenses_screen.dart';
 import 'group_fund_screen.dart';
+import 'group_stats_screen.dart';
+import '../../../data/services/notification_service.dart';
 
 /// [MEMBER] Chi tiết nhóm: thống kê chi tiêu theo tháng, theo danh mục (biểu đồ),
 /// theo thành viên (ai đã chi bao nhiêu, cần đóng thêm/được nhận lại bao nhiêu).
@@ -38,6 +40,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
   late Future<GroupDetail> _future;
   late Future<Paged<Order>> _orders;
   GroupFund? _fund;
+  List<AppNotification> _news = [];
   int _orderPage = 1;
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
   StreamSubscription<RealtimeEvent>? _realtime;
@@ -68,6 +71,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
           if (mounted) setState(() => _fund = f);
         })
         .catchError((_) {});
+    // Thông báo mới nhất của nhóm này (ngân sách, khoản chi, nạp quỹ...)
+    NotificationApi().list(link: 'group:${widget.groupId}', pageSize: 3).then((p) {
+      if (mounted) setState(() => _news = p.items);
+    }).catchError((_) {});
   }
 
   /// Thêm bạn bè thẳng vào nhóm (không cần gửi mã mời).
@@ -440,6 +447,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                         _fundCard(g),
                         const SizedBox(height: 12),
                         _quickActions(g),
+                        if (_news.isNotEmpty) ...[const SizedBox(height: 12), _newsCard()],
                         const SizedBox(height: 12),
                         _monthPicker(),
                         const SizedBox(height: 12),
@@ -507,7 +515,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
         const SizedBox(width: 8),
         action(Icons.history_rounded, 'Nhật ký', AppColors.purple, () => _open(GroupActivityScreen(groupId: g.id))),
         const SizedBox(width: 8),
-        action(Icons.file_download_outlined, 'Xuất PDF', AppColors.primaryDark, () => _export('pdf')),
+        action(Icons.insights_rounded, 'Thống kê', AppColors.primaryDark, () => _open(GroupStatsScreen(groupId: g.id))),
       ],
     );
   }
@@ -972,10 +980,157 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     );
   }
 
+  /// Thẻ "Thông báo mới nhất" của nhóm (3 thông báo gần nhất gửi cho mình về nhóm này).
+  Widget _newsCard() => Card(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.notifications_active_rounded, color: AppColors.accent, size: 20),
+              const SizedBox(width: 8),
+              Text('Thông báo mới nhất', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy)),
+            ],
+          ),
+          for (final n in _news)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    n.type == 'budget' ? Icons.warning_amber_rounded : Icons.circle,
+                    size: n.type == 'budget' ? 18 : 8,
+                    color: n.type == 'budget' ? AppColors.danger : AppColors.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(n.title, style: TextStyle(fontWeight: n.isRead ? FontWeight.w500 : FontWeight.w700)),
+                        Text(
+                          [if (n.body != null) n.body!, Fmt.dateTime(n.createdAt)].join(' · '),
+                          style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+
+  /// Thông tin một thành viên: vai trò, ngày vào nhóm, đã trả hộ / công nợ tháng đang xem, đóng góp quỹ, hoạt động gần đây.
+  Future<void> _showMember(GroupDetail g, GroupMemberStat m) async {
+    final activities = _service.activities(g.id, userId: m.userId);
+    final contributed = _fund?.members.where((x) => x.userId == m.userId).firstOrNull;
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (c) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.65,
+        maxChildSize: 0.9,
+        builder: (c, scroll) => ListView(
+          controller: scroll,
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          children: [
+            Row(
+              children: [
+                UserAvatar(name: m.name, initials: m.initials, url: m.avatarUrl, radius: 30),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(m.name, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.navy)),
+                      Text(m.email, style: TextStyle(color: AppColors.textSecondary)),
+                      const SizedBox(height: 4),
+                      Pill(
+                        text: m.isOwner ? 'Trưởng nhóm' : (m.isCoAdmin ? 'Phó nhóm' : 'Thành viên'),
+                        color: m.isOwner ? AppColors.accent : (m.isCoAdmin ? AppColors.purple : AppColors.primaryDark),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  children: [
+                    if (m.joinedAt != null) _infoLine('Vào nhóm', Fmt.date(m.joinedAt!)),
+                    _infoLine('Đã trả hộ tháng ${g.month}/${g.year}', Fmt.money(m.paid)),
+                    _infoLine(
+                      m.balance >= 0 ? 'Được nhận lại' : 'Cần đóng thêm',
+                      Fmt.money(m.balance.abs()),
+                      color: m.balance >= 0 ? AppColors.success : AppColors.danger,
+                    ),
+                    if (contributed != null)
+                      _infoLine(
+                        'Đã góp quỹ tháng này',
+                        contributed.target > 0
+                            ? '${Fmt.money(contributed.contributed)} / ${Fmt.money(contributed.target)}'
+                            : Fmt.money(contributed.contributed),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text('Hoạt động gần đây', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy)),
+            FutureBuilder<Paged<GroupActivityItem>>(
+              future: activities,
+              builder: (c, snap) {
+                if (!snap.hasData) {
+                  return const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()));
+                }
+                final items = snap.data!.items.take(8).toList();
+                if (items.isEmpty) return const Padding(padding: EdgeInsets.all(12), child: Text('Chưa có hoạt động nào'));
+                return Column(
+                  children: [
+                    for (final a in items)
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.history_rounded, size: 20),
+                        title: Text(a.action),
+                        subtitle: Text(Fmt.dateTime(a.createdAt)),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _infoLine(String label, String value, {Color? color}) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(
+      children: [
+        Expanded(child: Text(label, style: TextStyle(color: AppColors.textSecondary))),
+        Text(value, style: TextStyle(fontWeight: FontWeight.w700, color: color)),
+      ],
+    ),
+  );
+
   Widget _memberTile(GroupDetail g, GroupMemberStat m) {
     final positive = m.balance >= 0;
     final canRemove = g.canManage && !m.isOwner && (g.isOwner || !m.isCoAdmin);
     return ListTile(
+      onTap: () => _showMember(g, m),
       leading: UserAvatar(name: m.name, initials: m.initials, url: m.avatarUrl),
       title: Row(
         children: [

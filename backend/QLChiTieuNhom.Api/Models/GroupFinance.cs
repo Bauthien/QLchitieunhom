@@ -32,6 +32,8 @@ public class GroupExpense
     public DateTime Date { get; set; } = DateTime.Today;
     public string SplitMode { get; set; } = Models.SplitMode.Equal;
     public string? Note { get; set; }
+    /// <summary>Ảnh hóa đơn / biên lai đính kèm (đường dẫn /uploads/receipts/...).</summary>
+    public string? ReceiptUrl { get; set; }
     public int CreatedById { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public ICollection<GroupExpenseShare> Shares { get; set; } = [];
