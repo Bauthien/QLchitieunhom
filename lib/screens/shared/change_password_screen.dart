@@ -45,7 +45,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   Widget build(BuildContext context) {
     final hasPassword = context.watch<AuthProvider>().user?.hasPassword ?? true;
     return Scaffold(
-      appBar: AppBar(title: const Text('Đổi mật khẩu')),
+      appBar: AppBar(actions: const [HomeButton()], title: const Text('Đổi mật khẩu')),
       body: ResponsiveCenter(
         maxWidth: 520,
         child: SingleChildScrollView(
@@ -55,40 +55,48 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               padding: const EdgeInsets.all(20),
               child: Form(
                 key: _form,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  if (!hasPassword)
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: 14),
-                      child: Text('Tài khoản đăng nhập bằng Google chưa có mật khẩu. Bạn có thể đặt mật khẩu để đăng nhập bằng email.'),
-                    ),
-                  if (hasPassword) ...[
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!hasPassword)
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 14),
+                        child: Text('Tài khoản đăng nhập bằng Google chưa có mật khẩu. Bạn có thể đặt mật khẩu để đăng nhập bằng email.'),
+                      ),
+                    if (hasPassword) ...[
+                      PasswordField(
+                        controller: _current,
+                        label: 'Mật khẩu hiện tại',
+                        validator: (v) => (v == null || v.isEmpty) ? 'Vui lòng nhập mật khẩu hiện tại' : null,
+                      ),
+                      const SizedBox(height: 14),
+                    ],
                     PasswordField(
-                      controller: _current,
-                      label: 'Mật khẩu hiện tại',
-                      validator: (v) => (v == null || v.isEmpty) ? 'Vui lòng nhập mật khẩu hiện tại' : null,
+                      controller: _new,
+                      label: 'Mật khẩu mới',
+                      validator: (v) {
+                        final err = Validators.password(v);
+                        if (err != null) return err;
+                        if (hasPassword && v == _current.text) return 'Mật khẩu mới phải khác mật khẩu cũ';
+                        return null;
+                      },
                     ),
                     const SizedBox(height: 14),
+                    PasswordField(
+                      controller: _confirm,
+                      label: 'Nhập lại mật khẩu mới',
+                      textInputAction: TextInputAction.done,
+                      validator: (v) => v != _new.text ? 'Mật khẩu nhập lại không khớp' : null,
+                    ),
+                    const SizedBox(height: 22),
+                    PrimaryButton(
+                      label: 'Lưu mật khẩu',
+                      icon: Icons.lock_rounded,
+                      loading: _loading,
+                      onPressed: () => _submit(hasPassword),
+                    ),
                   ],
-                  PasswordField(
-                    controller: _new,
-                    label: 'Mật khẩu mới',
-                    validator: (v) {
-                      final err = Validators.password(v);
-                      if (err != null) return err;
-                      if (hasPassword && v == _current.text) return 'Mật khẩu mới phải khác mật khẩu cũ';
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                  PasswordField(
-                    controller: _confirm,
-                    label: 'Nhập lại mật khẩu mới',
-                    textInputAction: TextInputAction.done,
-                    validator: (v) => v != _new.text ? 'Mật khẩu nhập lại không khớp' : null,
-                  ),
-                  const SizedBox(height: 22),
-                  PrimaryButton(label: 'Lưu mật khẩu', icon: Icons.lock_rounded, loading: _loading, onPressed: () => _submit(hasPassword)),
-                ]),
+                ),
               ),
             ),
           ),

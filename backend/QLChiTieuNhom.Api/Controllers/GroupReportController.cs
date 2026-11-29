@@ -124,20 +124,7 @@ public class GroupReportController(AppDbContext db, IMemoryCache cache, GroupMon
                 e.PaidBy!.FullName, e.Amount, e.Note)))
             .OrderBy(x => x.Date).ToList();
 
-        var paid = new Dictionary<int, decimal>(); var owed = new Dictionary<int, decimal>();
-        void Add(Dictionary<int, decimal> d, int k, decimal v) => d[k] = d.GetValueOrDefault(k) + v;
-        var joined = g.Members.Select(m => (m.UserId, m.JoinedAt)).ToList();
-        foreach (var o in orders.Where(o => o.PaymentMethod != PaymentMethods.Fund))
-        {
-            Add(paid, o.UserId, o.TotalAmount);
-            foreach (var (k, part) in GroupMoney.SplitEqual(o.TotalAmount, GroupMoney.MembersAt(joined, o.CreatedAt))) Add(owed, k, part);
-        }
-        foreach (var e in expenses)
-        {
-            var sign = e.Type == ExpenseType.Income ? -1 : 1;
-            Add(paid, e.PaidById, sign * e.Amount);
-            foreach (var s in e.Shares) Add(owed, s.UserId, sign * s.Amount);
-        }
+        var (paid, owed, _) = await money.LedgerAsync(t.GroupId, start, end); // trả hộ + tiền góp quỹ đã dùng
         var members = g.Members.Select(m => new MemberRow(m.User!.FullName, paid.GetValueOrDefault(m.UserId), owed.GetValueOrDefault(m.UserId))).ToList();
         var (_, transfers) = await money.DebtsAsync(t.GroupId);
         return new Report(g.Name, orders.Sum(o => o.TotalAmount) + expenses.Where(e => e.Type == ExpenseType.Expense).Sum(e => e.Amount),

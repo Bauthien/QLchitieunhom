@@ -3,6 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../core/config/api_config.dart';
 import '../core/theme/app_colors.dart';
+import 'app_nav.dart';
+
+export 'app_nav.dart'; // màn hình nào dùng common.dart cũng có HomeButton, TopNotice, pushPage
 import '../core/utils/formatters.dart';
 import '../providers/cart_provider.dart';
 
@@ -292,13 +295,9 @@ class PrimaryButton extends StatelessWidget {
 }
 
 // ===================== Hộp thoại & thông báo =====================
+/// Thông báo ngắn (thành công / lỗi): hiện ở trên cùng, có nút tắt, tự tắt sau 5 giây.
 void showSnack(BuildContext context, String message, {bool error = false}) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(
-      content: Text(message),
-      backgroundColor: error ? AppColors.danger : AppColors.navy,
-    ));
+  TopNotice.show(message, error: error, icon: error ? Icons.error_outline_rounded : Icons.check_circle_rounded);
 }
 
 Future<bool> confirmDialog(BuildContext context,

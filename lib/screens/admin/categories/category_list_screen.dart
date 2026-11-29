@@ -47,15 +47,22 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
         builder: (ctx) => AlertDialog(
           icon: const Icon(Icons.block_rounded, color: AppColors.danger, size: 40),
           title: const Text('Không thể xóa danh mục'),
-          content: Text('Danh mục "${c.name}" đang có ${c.productCount} sản phẩm.\n'
-              'Hãy xóa hoặc chuyển các sản phẩm sang danh mục khác trước khi xóa.'),
+          content: Text(
+            'Danh mục "${c.name}" đang có ${c.productCount} sản phẩm.\n'
+            'Hãy xóa hoặc chuyển các sản phẩm sang danh mục khác trước khi xóa.',
+          ),
           actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Đã hiểu'))],
         ),
       );
       return;
     }
-    final ok = await confirmDialog(context,
-        title: 'Xóa danh mục', message: 'Xóa danh mục "${c.name}"? Ảnh của danh mục cũng sẽ bị xóa.', confirmText: 'Xóa', danger: true);
+    final ok = await confirmDialog(
+      context,
+      title: 'Xóa danh mục',
+      message: 'Xóa danh mục "${c.name}"? Ảnh của danh mục cũng sẽ bị xóa.',
+      confirmText: 'Xóa',
+      danger: true,
+    );
     if (!ok || !mounted) return;
     if (await runAction(context, () => _service.deleteCategory(c.id), success: 'Đã xóa danh mục')) setState(_load);
   }
@@ -63,59 +70,58 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Quản lý danh mục'), automaticallyImplyLeading: false),
+      appBar: AppBar(actions: const [HomeButton()], title: const Text('Quản lý danh mục'), automaticallyImplyLeading: false),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openForm(),
         icon: const Icon(Icons.add_rounded),
         label: const Text('Thêm danh mục'),
       ),
       body: ResponsiveCenter(
-        child: Column(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: TextField(
-              controller: _search,
-              onSubmitted: (_) => setState(_load),
-              onChanged: (v) {
-                if (v.isEmpty) setState(_load);
-              },
-              decoration: InputDecoration(
-                hintText: 'Tìm danh mục...',
-                prefixIcon: const Icon(Icons.search_rounded),
-                suffixIcon: IconButton(icon: const Icon(Icons.arrow_forward_rounded), onPressed: () => setState(_load)),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: TextField(
+                controller: _search,
+                onSubmitted: (_) => setState(_load),
+                onChanged: (v) {
+                  if (v.isEmpty) setState(_load);
+                },
+                decoration: InputDecoration(
+                  hintText: 'Tìm danh mục...',
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  suffixIcon: IconButton(icon: const Icon(Icons.arrow_forward_rounded), onPressed: () => setState(_load)),
+                ),
               ),
             ),
-          ),
-          Expanded(
-            child: FutureBuilder<List<Category>>(
-              future: _future,
-              builder: (context, snap) {
-                if (snap.hasError) return ErrorView(error: snap.error!, onRetry: () => setState(_load));
-                if (!snap.hasData) return const LoadingView();
-                final list = snap.data!;
-                if (list.isEmpty) return const EmptyView(icon: Icons.category_outlined, title: 'Chưa có danh mục');
-                return RefreshIndicator(
-                  onRefresh: () async => setState(_load),
-                  child: GridView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
-                    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 360,
-                      mainAxisExtent: 112,
-                      mainAxisSpacing: 12,
-                      crossAxisSpacing: 12,
+            Expanded(
+              child: FutureBuilder<List<Category>>(
+                future: _future,
+                builder: (context, snap) {
+                  if (snap.hasError) return ErrorView(error: snap.error!, onRetry: () => setState(_load));
+                  if (!snap.hasData) return const LoadingView();
+                  final list = snap.data!;
+                  if (list.isEmpty) return const EmptyView(icon: Icons.category_outlined, title: 'Chưa có danh mục');
+                  return RefreshIndicator(
+                    onRefresh: () async => setState(_load),
+                    child: GridView.builder(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
+                      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                        maxCrossAxisExtent: 360,
+                        mainAxisExtent: 112,
+                        mainAxisSpacing: 12,
+                        crossAxisSpacing: 12,
+                      ),
+                      itemCount: list.length,
+                      itemBuilder: (_, i) =>
+                          _CategoryCard(category: list[i], onEdit: () => _openForm(list[i]), onDelete: () => _delete(list[i])),
                     ),
-                    itemCount: list.length,
-                    itemBuilder: (_, i) => _CategoryCard(
-                      category: list[i],
-                      onEdit: () => _openForm(list[i]),
-                      onDelete: () => _delete(list[i]),
-                    ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
-          ),
-        ]),
+          ],
+        ),
       ),
     );
   }
@@ -136,23 +142,50 @@ class _CategoryCard extends StatelessWidget {
         onTap: onEdit,
         child: Padding(
           padding: const EdgeInsets.all(12),
-          child: Row(children: [
-            AppImage(url: c.imageUrl, seed: c.name, icon: categoryIcon(c.name), width: 84, height: 84, radius: BorderRadius.circular(14)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy)),
-                const SizedBox(height: 2),
-                Text(c.description ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
-                const SizedBox(height: 6),
-                Pill(text: '${c.productCount} sản phẩm', color: AppColors.primaryDark, icon: Icons.inventory_2_outlined),
-              ]),
-            ),
-            Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              IconButton(tooltip: 'Sửa', onPressed: onEdit, icon: const Icon(Icons.edit_outlined, color: AppColors.primaryDark)),
-              IconButton(tooltip: 'Xóa', onPressed: onDelete, icon: const Icon(Icons.delete_outline_rounded, color: AppColors.danger)),
-            ]),
-          ]),
+          child: Row(
+            children: [
+              AppImage(url: c.imageUrl, seed: c.name, icon: categoryIcon(c.name), width: 84, height: 84, radius: BorderRadius.circular(14)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      c.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      c.description ?? '',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                    ),
+                    const SizedBox(height: 6),
+                    Pill(text: '${c.productCount} sản phẩm', color: AppColors.primaryDark, icon: Icons.inventory_2_outlined),
+                  ],
+                ),
+              ),
+              Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  IconButton(
+                    tooltip: 'Sửa',
+                    onPressed: onEdit,
+                    icon: const Icon(Icons.edit_outlined, color: AppColors.primaryDark),
+                  ),
+                  IconButton(
+                    tooltip: 'Xóa',
+                    onPressed: onDelete,
+                    icon: const Icon(Icons.delete_outline_rounded, color: AppColors.danger),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

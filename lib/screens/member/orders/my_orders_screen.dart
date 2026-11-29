@@ -57,61 +57,74 @@ class MyOrdersScreenState extends State<MyOrdersScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Đơn hàng của tôi'), automaticallyImplyLeading: false),
+      appBar: AppBar(actions: const [HomeButton()], title: const Text('Đơn hàng của tôi'), automaticallyImplyLeading: false),
       body: ResponsiveCenter(
         maxWidth: 900,
-        child: Column(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: TextField(
-              controller: _search,
-              onChanged: (_) {
-                _debounce?.cancel();
-                _debounce = Timer(const Duration(milliseconds: 400), () => setState(() {
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: TextField(
+                controller: _search,
+                onChanged: (_) {
+                  _debounce?.cancel();
+                  _debounce = Timer(
+                    const Duration(milliseconds: 400),
+                    () => setState(() {
                       _page = 1;
                       _load();
-                    }));
-              },
-              decoration: const InputDecoration(hintText: 'Tìm theo mã đơn hoặc tên sản phẩm', prefixIcon: Icon(Icons.search_rounded)),
+                    }),
+                  );
+                },
+                decoration: const InputDecoration(hintText: 'Tìm theo mã đơn hoặc tên sản phẩm', prefixIcon: Icon(Icons.search_rounded)),
+              ),
             ),
-          ),
-          StatusFilterBar(
-            selected: _status,
-            onChanged: (s) => setState(() {
-              _status = s;
-              _page = 1;
-              _load();
-            }),
-          ),
-          Expanded(
-            child: FutureBuilder<Paged<Order>>(
-              future: _future,
-              builder: (context, snap) {
-                if (snap.hasError) return ErrorView(error: snap.error!, onRetry: reload);
-                if (!snap.hasData) return const LoadingView();
-                final data = snap.data!;
-                if (data.items.isEmpty) {
-                  return const EmptyView(icon: Icons.receipt_long_outlined, title: 'Chưa có đơn hàng nào', message: 'Các đơn bạn đặt sẽ xuất hiện ở đây');
-                }
-                return RefreshIndicator(
-                  onRefresh: () async => reload(),
-                  child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), children: [
-                    for (final o in data.items) ...[OrderCard(order: o, onTap: () => _open(o)), const SizedBox(height: 10)],
-                    PaginationBar(
-                      page: data.page,
-                      totalPages: data.totalPages,
-                      totalItems: data.totalItems,
-                      onPageChanged: (p) => setState(() {
-                        _page = p;
-                        _load();
-                      }),
+            StatusFilterBar(
+              extra: const [('ReturnRequested', 'Đang chờ trả hàng'), ('ReturnRejected', 'Trả hàng thất bại'), ('RefundPending', 'Chờ hoàn tiền')],
+              selected: _status,
+              onChanged: (s) => setState(() {
+                _status = s;
+                _page = 1;
+                _load();
+              }),
+            ),
+            Expanded(
+              child: FutureBuilder<Paged<Order>>(
+                future: _future,
+                builder: (context, snap) {
+                  if (snap.hasError) return ErrorView(error: snap.error!, onRetry: reload);
+                  if (!snap.hasData) return const LoadingView();
+                  final data = snap.data!;
+                  if (data.items.isEmpty) {
+                    return const EmptyView(
+                      icon: Icons.receipt_long_outlined,
+                      title: 'Chưa có đơn hàng nào',
+                      message: 'Các đơn bạn đặt sẽ xuất hiện ở đây',
+                    );
+                  }
+                  return RefreshIndicator(
+                    onRefresh: () async => reload(),
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                      children: [
+                        for (final o in data.items) ...[OrderCard(order: o, onTap: () => _open(o)), const SizedBox(height: 10)],
+                        PaginationBar(
+                          page: data.page,
+                          totalPages: data.totalPages,
+                          totalItems: data.totalItems,
+                          onPageChanged: (p) => setState(() {
+                            _page = p;
+                            _load();
+                          }),
+                        ),
+                      ],
                     ),
-                  ]),
-                );
-              },
+                  );
+                },
+              ),
             ),
-          ),
-        ]),
+          ],
+        ),
       ),
     );
   }
@@ -121,8 +134,10 @@ class MyOrdersScreenState extends State<MyOrdersScreen> {
 class StatusFilterBar extends StatelessWidget {
   final String? selected;
   final ValueChanged<String?> onChanged;
+
   /// Thêm chip lọc riêng (admin: "Yêu cầu trả hàng", "Chờ hoàn tiền"): (mã, nhãn).
   final List<(String, String)> extra;
+
   /// Số hiện cạnh nhãn chip (VD: số đơn chờ xác nhận).
   final Map<String, int> counts;
   const StatusFilterBar({super.key, required this.selected, required this.onChanged, this.extra = const [], this.counts = const {}});
@@ -135,6 +150,7 @@ class StatusFilterBar extends StatelessWidget {
       final n = counts[s] ?? 0;
       return n > 0 ? '$base ($n)' : base;
     }
+
     return SizedBox(
       height: 52,
       child: ListView.separated(
@@ -145,11 +161,7 @@ class StatusFilterBar extends StatelessWidget {
         itemBuilder: (_, i) {
           final s = statuses[i];
           return Center(
-            child: FilterPill(
-              label: s == null ? 'Tất cả' : label(s),
-              selected: selected == s,
-              onTap: () => onChanged(s),
-            ),
+            child: FilterPill(label: s == null ? 'Tất cả' : label(s), selected: selected == s, onTap: () => onChanged(s)),
           );
         },
       ),
@@ -162,7 +174,9 @@ class OrderCard extends StatelessWidget {
   final Order order;
   final VoidCallback onTap;
   final bool showCustomer;
-  const OrderCard({super.key, required this.order, required this.onTap, this.showCustomer = false});
+  /// Nút thao tác nhanh ở cuối thẻ (admin: chuyển sang bước tiếp theo).
+  final Widget? action;
+  const OrderCard({super.key, required this.order, required this.onTap, this.showCustomer = false, this.action});
 
   @override
   Widget build(BuildContext context) {
@@ -174,49 +188,81 @@ class OrderCard extends StatelessWidget {
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              const Icon(Icons.receipt_rounded, color: AppColors.primary, size: 20),
-              const SizedBox(width: 6),
-              Expanded(child: Text(o.code, style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy))),
-              StatusChip(o.status),
-            ]),
-            const SizedBox(height: 8),
-            if (showCustomer)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text('${o.receiverName} · ${o.phone}', style: const TextStyle(fontWeight: FontWeight.w600)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.receipt_rounded, color: AppColors.primary, size: 20),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      o.code,
+                      style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy),
+                    ),
+                  ),
+                  StatusChip(o.status),
+                ],
               ),
-            if (o.items.isNotEmpty)
-              Text(o.items.map((i) => '${i.productName} ×${i.quantity}').join(', '),
-                  maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.textSecondary)),
-            const SizedBox(height: 10),
-            Row(children: [
-              Icon(pm.icon, size: 16, color: AppColors.textSecondary),
-              const SizedBox(width: 4),
-              Text(o.isPaid ? 'Đã thanh toán' : 'Chưa thanh toán',
-                  style: TextStyle(fontSize: 12, color: o.isPaid ? AppColors.success : AppColors.warning, fontWeight: FontWeight.w600)),
-              if (o.groupName != null) ...[
-                const SizedBox(width: 10),
-                Icon(Icons.groups_rounded, size: 16, color: AppColors.textSecondary),
-                const SizedBox(width: 4),
-                Flexible(child: Text(o.groupName!, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: AppColors.textSecondary))),
-              ],
-              const Spacer(),
-              Text(Fmt.money(o.totalAmount), style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.accent, fontSize: 16)),
-            ]),
-            const SizedBox(height: 4),
-            Row(children: [
-              Text(Fmt.dateTime(o.createdAt), style: TextStyle(fontSize: 12, color: AppColors.textHint)),
-              const Spacer(),
-              if (o.returnStatus == 'Requested')
-                const Pill(text: 'Yêu cầu trả hàng', color: AppColors.warning, icon: Icons.assignment_return_rounded)
-              else if (o.refundStatus == 'Pending')
-                const Pill(text: 'Chờ hoàn tiền', color: AppColors.warning, icon: Icons.currency_exchange_rounded)
-              else if (o.refundStatus == 'Refunded')
-                const Pill(text: 'Đã hoàn tiền', color: AppColors.success, icon: Icons.currency_exchange_rounded),
-            ]),
-          ]),
+              const SizedBox(height: 8),
+              if (showCustomer)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text('${o.receiverName} · ${o.phone}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                ),
+              if (o.items.isNotEmpty)
+                Text(
+                  o.items.map((i) => '${i.productName} ×${i.quantity}').join(', '),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: AppColors.textSecondary),
+                ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Icon(pm.icon, size: 16, color: AppColors.textSecondary),
+                  const SizedBox(width: 4),
+                  Text(
+                    o.isPaid ? 'Đã thanh toán' : 'Chưa thanh toán',
+                    style: TextStyle(fontSize: 12, color: o.isPaid ? AppColors.success : AppColors.warning, fontWeight: FontWeight.w600),
+                  ),
+                  if (o.groupName != null) ...[
+                    const SizedBox(width: 10),
+                    Icon(Icons.groups_rounded, size: 16, color: AppColors.textSecondary),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        o.groupName!,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                      ),
+                    ),
+                  ],
+                  const Spacer(),
+                  Text(
+                    Fmt.money(o.totalAmount),
+                    style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.accent, fontSize: 16),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Text(Fmt.dateTime(o.createdAt), style: TextStyle(fontSize: 12, color: AppColors.textHint)),
+                  const Spacer(),
+                  if (o.returnStatus == 'Requested')
+                    const Pill(text: 'Yêu cầu trả hàng', color: AppColors.warning, icon: Icons.assignment_return_rounded)
+                  else if (o.returnStatus == 'Rejected')
+                    const Pill(text: 'Trả hàng thất bại', color: AppColors.danger, icon: Icons.assignment_late_rounded)
+                  else if (o.refundStatus == 'Pending')
+                    const Pill(text: 'Chờ hoàn tiền', color: AppColors.warning, icon: Icons.currency_exchange_rounded)
+                  else if (o.refundStatus == 'Refunded')
+                    const Pill(text: 'Đã hoàn tiền', color: AppColors.success, icon: Icons.currency_exchange_rounded),
+                ],
+              ),
+              if (action != null) ...[const SizedBox(height: 10), Align(alignment: Alignment.centerRight, child: action!)],
+            ],
+          ),
         ),
       ),
     );

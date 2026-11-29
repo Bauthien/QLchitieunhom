@@ -45,8 +45,13 @@ class AdminService {
   Future<Order> confirmRefund(int id) async => Order.fromJson(await _api.post('/admin/orders/$id/refund'));
 
   /// Số đơn chờ xác nhận / chờ duyệt trả hàng / chờ hoàn tiền.
-  Future<({int pending, int returnRequested, int refundPending})> orderTodo() async {
+  Future<({int pending, int returnRequested, int refundPending, int returnRejected})> orderTodo() async {
     final j = await _api.get('/admin/orders/todo');
-    return (pending: j['pending'] as int, returnRequested: j['returnRequested'] as int, refundPending: j['refundPending'] as int);
+    return (
+      pending: j['pending'] as int,
+      returnRequested: j['returnRequested'] as int,
+      refundPending: j['refundPending'] as int,
+      returnRejected: (j['returnRejected'] ?? 0) as int,
+    );
   }
 }

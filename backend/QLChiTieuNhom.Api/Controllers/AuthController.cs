@@ -230,9 +230,11 @@ public class AuthController(AppDbContext db, TokenService tokens, EmailService e
 
         var hasHistory = await db.Orders.AnyAsync(o => o.UserId == uid) || await db.GroupFundTransactions.AnyAsync(t => t.UserId == uid)
                          || await db.GroupExpenses.AnyAsync(e => e.PaidById == uid) || await db.GroupExpenseShares.AnyAsync(s => s.UserId == uid)
-                         || await db.Settlements.AnyAsync(s => s.FromUserId == uid || s.ToUserId == uid);
+                         || await db.Settlements.AnyAsync(s => s.FromUserId == uid || s.ToUserId == uid)
+                         || await db.GroupMemberPeriods.AnyAsync(p => p.UserId == uid); // từng ở nhóm: giữ để chia tiền cũ đúng
         db.Friendships.RemoveRange(db.Friendships.Where(f => f.RequesterId == uid || f.AddresseeId == uid));
         db.GroupMembers.RemoveRange(db.GroupMembers.Where(m => m.UserId == uid));
+        await GroupMembership.LeaveAllAsync(db, uid); // giữ lịch sử để công nợ nhóm vẫn đúng
         db.CartItems.RemoveRange(db.CartItems.Where(c => c.UserId == uid));
         files.Delete(user.AvatarUrl);
         if (hasHistory)

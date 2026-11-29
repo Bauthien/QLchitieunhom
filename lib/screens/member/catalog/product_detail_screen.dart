@@ -61,7 +61,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Chi tiết sản phẩm'),
-        actions: [CartIconButton(onPressed: () => openCart(context)), const SizedBox(width: 8)],
+        actions: [
+          CartIconButton(onPressed: () => openCart(context)),
+          const SizedBox(width: 8),
+          const HomeButton(),
+        ],
       ),
       body: FutureBuilder<Product>(
         future: _future,
@@ -79,17 +83,27 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           final info = _info(p);
 
           return ResponsiveCenter(
-            child: ListView(padding: const EdgeInsets.all(16), children: [
-              if (wide)
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(child: image),
-                  const SizedBox(width: 28),
-                  Expanded(child: info),
-                ])
-              else ...[image, const SizedBox(height: 16), info],
-              SectionTitle('Sản phẩm liên quan'),
-              _relatedSection(),
-            ]),
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                if (wide)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: image),
+                      const SizedBox(width: 28),
+                      Expanded(child: info),
+                    ],
+                  )
+                else ...[
+                  image,
+                  const SizedBox(height: 16),
+                  info,
+                ],
+                SectionTitle('Sản phẩm liên quan'),
+                _relatedSection(),
+              ],
+            ),
           );
         },
       ),
@@ -97,56 +111,77 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   Widget _info(Product p) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Pill(text: p.categoryName, color: AppColors.primaryDark, icon: categoryIcon(p.categoryName)),
-      const SizedBox(height: 10),
-      Text(p.name, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: AppColors.navy)),
-      const SizedBox(height: 10),
-      Text.rich(TextSpan(children: [
-        TextSpan(text: Fmt.money(p.price), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.accent)),
-        TextSpan(text: '  / ${p.unit}', style: TextStyle(color: AppColors.textSecondary)),
-      ])),
-      const SizedBox(height: 10),
-      p.inStock
-          ? Pill(text: 'Còn hàng: ${p.stock} ${p.unit}', color: AppColors.success, icon: Icons.inventory_2_rounded)
-          : const Pill(text: 'Hết hàng', color: AppColors.danger, icon: Icons.remove_shopping_cart_rounded),
-      const SizedBox(height: 18),
-      Text('Mô tả', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.navy)),
-      const SizedBox(height: 6),
-      Text(p.description?.isNotEmpty == true ? p.description! : 'Chưa có mô tả.',
-          style: TextStyle(color: AppColors.textSecondary, height: 1.5)),
-      const SizedBox(height: 20),
-      if (p.inStock) ...[
-        Row(children: [
-          const Text('Số lượng', style: TextStyle(fontWeight: FontWeight.w600)),
-          const Spacer(),
-          QuantityStepper(
-            value: _qty,
-            max: p.stock,
-            onChanged: (v) => setState(() => _qty = v),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Pill(text: p.categoryName, color: AppColors.primaryDark, icon: categoryIcon(p.categoryName)),
+        const SizedBox(height: 10),
+        Text(
+          p.name,
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: AppColors.navy),
+        ),
+        const SizedBox(height: 10),
+        Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: Fmt.money(p.price),
+                style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.accent),
+              ),
+              TextSpan(
+                text: '  / ${p.unit}',
+                style: TextStyle(color: AppColors.textSecondary),
+              ),
+            ],
           ),
-        ]),
+        ),
+        const SizedBox(height: 10),
+        p.inStock
+            ? Pill(text: 'Còn hàng: ${p.stock} ${p.unit}', color: AppColors.success, icon: Icons.inventory_2_rounded)
+            : const Pill(text: 'Hết hàng', color: AppColors.danger, icon: Icons.remove_shopping_cart_rounded),
         const SizedBox(height: 18),
-        Row(children: [
-          Expanded(
-            child: OutlinedButton.icon(
-              onPressed: _adding ? null : () => _add(p),
-              icon: const Icon(Icons.add_shopping_cart_rounded),
-              label: const Text('Thêm vào giỏ'),
-            ),
+        Text(
+          'Mô tả',
+          style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.navy),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          p.description?.isNotEmpty == true ? p.description! : 'Chưa có mô tả.',
+          style: TextStyle(color: AppColors.textSecondary, height: 1.5),
+        ),
+        const SizedBox(height: 20),
+        if (p.inStock) ...[
+          Row(
+            children: [
+              const Text('Số lượng', style: TextStyle(fontWeight: FontWeight.w600)),
+              const Spacer(),
+              QuantityStepper(value: _qty, max: p.stock, onChanged: (v) => setState(() => _qty = v)),
+            ],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: AppColors.accent),
-              onPressed: _adding ? null : () => _add(p, buyNow: true),
-              icon: const Icon(Icons.flash_on_rounded),
-              label: const Text('Mua ngay'),
-            ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _adding ? null : () => _add(p),
+                  icon: const Icon(Icons.add_shopping_cart_rounded),
+                  label: const Text('Thêm vào giỏ'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: AppColors.accent),
+                  onPressed: _adding ? null : () => _add(p, buyNow: true),
+                  icon: const Icon(Icons.flash_on_rounded),
+                  label: const Text('Mua ngay'),
+                ),
+              ),
+            ],
           ),
-        ]),
+        ],
       ],
-    ]);
+    );
   }
 
   Widget _relatedSection() {
@@ -156,21 +191,23 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         if (!snap.hasData) return const SizedBox(height: 120, child: LoadingView());
         final data = snap.data!;
         if (data.items.isEmpty) return Text('Không có sản phẩm liên quan', style: TextStyle(color: AppColors.textSecondary));
-        return Column(children: [
-          ProductGrid(
-            products: data.items,
-            onTap: (p) => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => ProductDetailScreen(productId: p.id))),
-            onAddToCart: (p) => addToCart(context, p),
-          ),
-          PaginationBar(
-            page: data.page,
-            totalPages: data.totalPages,
-            onPageChanged: (pg) => setState(() {
-              _relatedPage = pg;
-              _related = _catalog.related(widget.productId, page: _relatedPage);
-            }),
-          ),
-        ]);
+        return Column(
+          children: [
+            ProductGrid(
+              products: data.items,
+              onTap: (p) => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => ProductDetailScreen(productId: p.id))),
+              onAddToCart: (p) => addToCart(context, p),
+            ),
+            PaginationBar(
+              page: data.page,
+              totalPages: data.totalPages,
+              onPageChanged: (pg) => setState(() {
+                _relatedPage = pg;
+                _related = _catalog.related(widget.productId, page: _relatedPage);
+              }),
+            ),
+          ],
+        );
       },
     );
   }
@@ -188,26 +225,30 @@ class QuantityStepper extends StatelessWidget {
   Widget build(BuildContext context) {
     final size = compact ? 30.0 : 38.0;
     Widget btn(IconData icon, VoidCallback? onTap) => SizedBox(
-          width: size,
-          height: size,
-          child: IconButton(
-            padding: EdgeInsets.zero,
-            iconSize: compact ? 16 : 20,
-            onPressed: onTap,
-            icon: Icon(icon),
-            color: AppColors.navy,
-          ),
-        );
+      width: size,
+      height: size,
+      child: IconButton(padding: EdgeInsets.zero, iconSize: compact ? 16 : 20, onPressed: onTap, icon: Icon(icon), color: AppColors.navy),
+    );
     return Container(
-      decoration: BoxDecoration(border: Border.all(color: AppColors.border), borderRadius: BorderRadius.circular(12)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        btn(Icons.remove_rounded, value > 1 ? () => onChanged(value - 1) : null),
-        SizedBox(
-          width: compact ? 28 : 40,
-          child: Text('$value', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
-        ),
-        btn(Icons.add_rounded, value < max ? () => onChanged(value + 1) : null),
-      ]),
+      decoration: BoxDecoration(
+        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          btn(Icons.remove_rounded, value > 1 ? () => onChanged(value - 1) : null),
+          SizedBox(
+            width: compact ? 28 : 40,
+            child: Text(
+              '$value',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+          btn(Icons.add_rounded, value < max ? () => onChanged(value + 1) : null),
+        ],
+      ),
     );
   }
 }

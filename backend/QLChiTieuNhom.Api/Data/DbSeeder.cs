@@ -16,7 +16,11 @@ public static class DbSeeder
     {
         await db.Database.EnsureCreatedAsync();
         await SchemaUpgrade.RunAsync(db); // thêm cột / bảng mới cho database tạo từ bản cũ
-        if (await db.Users.AnyAsync()) return;
+        if (await db.Users.AnyAsync())
+        {
+            await SchemaUpgrade.BackfillAsync(db);
+            return;
+        }
 
         var admin = NewUser("Quản trị viên", "admin@qlchitieu.com", "Admin@123", Roles.Admin, "0900000001");
         var tan = NewUser("Nguyễn Thiện Tân", "member@qlchitieu.com", "Member@123", Roles.Member, "0900000002");
@@ -125,6 +129,7 @@ public static class DbSeeder
             db.Orders.Add(order);
         }
         await db.SaveChangesAsync();
+        await SchemaUpgrade.BackfillAsync(db); // lịch sử tham gia nhóm cho dữ liệu mẫu
 
         Product P(string cat, string name, decimal price, int stock, string unit, string desc) =>
             new() { Category = cats[cat], Name = name, Price = price, Stock = stock, Unit = unit, Description = desc };

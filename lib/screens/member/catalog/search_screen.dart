@@ -121,7 +121,11 @@ class _SearchScreenState extends State<SearchScreen> {
                   ),
           ),
         ),
-        actions: [CartIconButton(onPressed: () => openCart(context)), const SizedBox(width: 8)],
+        actions: [
+          CartIconButton(onPressed: () => openCart(context)),
+          const SizedBox(width: 8),
+          const HomeButton(),
+        ],
       ),
       body: PagedProductsView(
         future: _future,
@@ -137,12 +141,17 @@ class _SearchScreenState extends State<SearchScreen> {
                 padding: const EdgeInsets.all(20),
                 children: [
                   if (_history.isNotEmpty) ...[
-                    Row(children: [
-                      Expanded(
-                        child: Text('Tìm kiếm gần đây', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.navy)),
-                      ),
-                      TextButton(onPressed: _clearHistory, child: const Text('Xóa tất cả')),
-                    ]),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Tìm kiếm gần đây',
+                            style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.navy),
+                          ),
+                        ),
+                        TextButton(onPressed: _clearHistory, child: const Text('Xóa tất cả')),
+                      ],
+                    ),
                     for (final h in _history)
                       ListTile(
                         contentPadding: EdgeInsets.zero,
@@ -158,16 +167,23 @@ class _SearchScreenState extends State<SearchScreen> {
                       ),
                     const SizedBox(height: 16),
                   ],
-                  Text('Gợi ý tìm kiếm', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.navy)),
+                  Text(
+                    'Gợi ý tìm kiếm',
+                    style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.navy),
+                  ),
                   const SizedBox(height: 12),
-                  Wrap(spacing: 8, runSpacing: 8, children: [
-                    for (final s in _suggestions)
-                      ActionChip(
-                        avatar: const Icon(Icons.trending_up_rounded, size: 18, color: AppColors.primary),
-                        label: Text(s),
-                        onPressed: () => _submit(s),
-                      ),
-                  ]),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final s in _suggestions)
+                        ActionChip(
+                          avatar: const Icon(Icons.trending_up_rounded, size: 18, color: AppColors.primary),
+                          label: Text(s),
+                          onPressed: () => _submit(s),
+                        ),
+                    ],
+                  ),
                 ],
               )
             : EmptyView(icon: Icons.search_off_rounded, title: 'Không tìm thấy "$_keyword"', message: 'Hãy thử từ khóa khác'),

@@ -76,6 +76,8 @@ public class AdminUsersController(AppDbContext db) : ControllerBase
             return Conflict(new { message = "Người dùng đang là trưởng nhóm, không thể xóa." });
         if (await db.GroupFundTransactions.AnyAsync(t => t.UserId == id))
             return Conflict(new { message = "Người dùng đã có giao dịch quỹ nhóm, không thể xóa. Hãy khóa tài khoản thay thế." });
+        if (await db.GroupMemberPeriods.AnyAsync(p => p.UserId == id))
+            return Conflict(new { message = "Người dùng đã từng tham gia nhóm chi tiêu (còn công nợ, lịch sử chia tiền), không thể xóa. Hãy khóa tài khoản thay thế." });
         db.Friendships.RemoveRange(db.Friendships.Where(f => f.RequesterId == id || f.AddresseeId == id));
         db.Users.Remove(user);
         await db.SaveChangesAsync();

@@ -39,8 +39,13 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
     setState(() => _saving = true);
     final ok = await runAction(context, () async {
       if (_isEdit) {
-        await _service.updateCategory(widget.category!.id,
-            name: _name.text.trim(), description: _desc.text.trim(), image: _image, removeImage: _removeImage && _image == null);
+        await _service.updateCategory(
+          widget.category!.id,
+          name: _name.text.trim(),
+          description: _desc.text.trim(),
+          image: _image,
+          removeImage: _removeImage && _image == null,
+        );
       } else {
         await _service.createCategory(name: _name.text.trim(), description: _desc.text.trim(), image: _image);
       }
@@ -53,41 +58,52 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_isEdit ? 'Sửa danh mục' : 'Thêm danh mục')),
+      appBar: AppBar(actions: const [HomeButton()], title: Text(_isEdit ? 'Sửa danh mục' : 'Thêm danh mục')),
       body: ResponsiveCenter(
         maxWidth: 640,
         child: Form(
           key: _form,
-          child: ListView(padding: const EdgeInsets.all(16), children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  const Text('Hình ảnh danh mục', style: TextStyle(fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 10),
-                  ImagePickerField(
-                    currentUrl: widget.category?.imageUrl,
-                    onPicked: (f) => _image = f,
-                    onRemoveCurrent: () => _removeImage = true,
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text('Hình ảnh danh mục', style: TextStyle(fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 10),
+                      ImagePickerField(
+                        currentUrl: widget.category?.imageUrl,
+                        onPicked: (f) => _image = f,
+                        onRemoveCurrent: () => _removeImage = true,
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _name,
+                        validator: (v) => Validators.required(v, 'tên danh mục'),
+                        decoration: const InputDecoration(labelText: 'Tên danh mục *', prefixIcon: Icon(Icons.label_outline_rounded)),
+                      ),
+                      const SizedBox(height: 14),
+                      TextFormField(
+                        controller: _desc,
+                        maxLines: 3,
+                        decoration: const InputDecoration(labelText: 'Mô tả', alignLabelWithHint: true),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _name,
-                    validator: (v) => Validators.required(v, 'tên danh mục'),
-                    decoration: const InputDecoration(labelText: 'Tên danh mục *', prefixIcon: Icon(Icons.label_outline_rounded)),
-                  ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller: _desc,
-                    maxLines: 3,
-                    decoration: const InputDecoration(labelText: 'Mô tả', alignLabelWithHint: true),
-                  ),
-                ]),
+                ),
               ),
-            ),
-            const SizedBox(height: 18),
-            PrimaryButton(label: _isEdit ? 'Lưu thay đổi' : 'Thêm danh mục', icon: Icons.save_rounded, loading: _saving, onPressed: _save),
-          ]),
+              const SizedBox(height: 18),
+              PrimaryButton(
+                label: _isEdit ? 'Lưu thay đổi' : 'Thêm danh mục',
+                icon: Icons.save_rounded,
+                loading: _saving,
+                onPressed: _save,
+              ),
+            ],
+          ),
         ),
       ),
     );

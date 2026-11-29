@@ -47,22 +47,28 @@ class GroupListScreenState extends State<GroupListScreen> {
           width: 420,
           child: Form(
             key: form,
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              TextFormField(
-                controller: name,
-                autofocus: true,
-                validator: (v) => Validators.required(v, 'tên nhóm'),
-                decoration: const InputDecoration(labelText: 'Tên nhóm', hintText: 'VD: Phòng 302 KTX'),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(controller: desc, decoration: const InputDecoration(labelText: 'Mô tả')),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: budget,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Ngân sách / tháng (đ)', hintText: 'Để trống nếu không giới hạn'),
-              ),
-            ]),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: name,
+                  autofocus: true,
+                  validator: (v) => Validators.required(v, 'tên nhóm'),
+                  decoration: const InputDecoration(labelText: 'Tên nhóm', hintText: 'VD: Phòng 302 KTX'),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: desc,
+                  decoration: const InputDecoration(labelText: 'Mô tả'),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: budget,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Ngân sách / tháng (đ)', hintText: 'Để trống nếu không giới hạn'),
+                ),
+              ],
+            ),
           ),
         ),
         actions: [
@@ -130,6 +136,7 @@ class GroupListScreenState extends State<GroupListScreen> {
         actions: [
           TextButton.icon(onPressed: _join, icon: const Icon(Icons.group_add_outlined), label: const Text('Tham gia')),
           const SizedBox(width: 8),
+          const HomeButton(),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -148,10 +155,13 @@ class GroupListScreenState extends State<GroupListScreen> {
               icon: Icons.groups_outlined,
               title: 'Bạn chưa có nhóm nào',
               message: 'Tạo nhóm để mua chung và theo dõi chi tiêu cùng bạn bè, hoặc tham gia bằng mã mời.',
-              action: Wrap(spacing: 10, children: [
-                FilledButton.icon(onPressed: _create, icon: const Icon(Icons.add), label: const Text('Tạo nhóm')),
-                OutlinedButton.icon(onPressed: _join, icon: const Icon(Icons.vpn_key_outlined), label: const Text('Nhập mã mời')),
-              ]),
+              action: Wrap(
+                spacing: 10,
+                children: [
+                  FilledButton.icon(onPressed: _create, icon: const Icon(Icons.add), label: const Text('Tạo nhóm')),
+                  OutlinedButton.icon(onPressed: _join, icon: const Icon(Icons.vpn_key_outlined), label: const Text('Nhập mã mời')),
+                ],
+              ),
             );
           }
           return RefreshIndicator(
@@ -188,47 +198,67 @@ class _GroupCard extends StatelessWidget {
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(14)),
-                clipBehavior: Clip.antiAlias,
-                child: g.avatarUrl != null
-                    ? AppImage(url: g.avatarUrl, icon: Icons.groups_rounded, width: 48, height: 48)
-                    : Icon(Icons.groups_rounded, color: color),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(14)),
+                    clipBehavior: Clip.antiAlias,
+                    child: g.avatarUrl != null
+                        ? AppImage(url: g.avatarUrl, icon: Icons.groups_rounded, width: 48, height: 48)
+                        : Icon(Icons.groups_rounded, color: color),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          g.name,
+                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy),
+                        ),
+                        Text(
+                          '${g.memberCount} thành viên · Trưởng nhóm: ${g.ownerName}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (g.isOwner) const Pill(text: 'Trưởng nhóm', color: AppColors.accent, icon: Icons.star_rounded),
+                ],
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(g.name, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
-                  Text('${g.memberCount} thành viên · Trưởng nhóm: ${g.ownerName}',
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
-                ]),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Text('Đã chi tháng này', style: TextStyle(color: AppColors.textSecondary)),
+                  const Spacer(),
+                  Text(
+                    Fmt.money(g.spentThisMonth),
+                    style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy),
+                  ),
+                  if (g.monthlyBudget > 0) Text(' / ${Fmt.money(g.monthlyBudget)}', style: TextStyle(color: AppColors.textSecondary)),
+                ],
               ),
-              if (g.isOwner) const Pill(text: 'Trưởng nhóm', color: AppColors.accent, icon: Icons.star_rounded),
-            ]),
-            const SizedBox(height: 14),
-            Row(children: [
-              Text('Đã chi tháng này', style: TextStyle(color: AppColors.textSecondary)),
-              const Spacer(),
-              Text(Fmt.money(g.spentThisMonth), style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy)),
-              if (g.monthlyBudget > 0) Text(' / ${Fmt.money(g.monthlyBudget)}', style: TextStyle(color: AppColors.textSecondary)),
-            ]),
-            if (g.monthlyBudget > 0) ...[
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: LinearProgressIndicator(
-                  value: ratio.clamp(0.0, 1.0),
-                  minHeight: 8,
-                  backgroundColor: AppColors.primarySoft,
-                  color: ratio > 1 ? AppColors.danger : (ratio > 0.8 ? AppColors.warning : AppColors.primary),
+              if (g.monthlyBudget > 0) ...[
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: ratio.clamp(0.0, 1.0),
+                    minHeight: 8,
+                    backgroundColor: AppColors.primarySoft,
+                    color: ratio > 1 ? AppColors.danger : (ratio > 0.8 ? AppColors.warning : AppColors.primary),
+                  ),
                 ),
-              ),
+              ],
             ],
-          ]),
+          ),
         ),
       ),
     );

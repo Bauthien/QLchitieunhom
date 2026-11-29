@@ -38,6 +38,9 @@ class _AdminShellState extends State<AdminShell> {
   @override
   void initState() {
     super.initState();
+    AppShells.goHome = () {
+      if (mounted) _select(AdminShell.tabDashboard);
+    };
     // Realtime: báo ngay cho Admin khi có đơn mới, khách hủy đơn hoặc yêu cầu trả hàng
     _realtime = RealtimeService.instance.events.where((e) => e.isOrder).listen((e) {
       final text = switch (e.action) {
@@ -49,17 +52,11 @@ class _AdminShellState extends State<AdminShell> {
       if (text == null || !mounted) return;
       _dashKey.currentState?.reload();
       if (context.read<ThemeProvider>().showPopups) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(text),
-            backgroundColor: AppColors.navy,
-            action: SnackBarAction(
-              label: 'Xem',
-              textColor: Colors.white,
-              onPressed: () =>
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: e.orderId!, isAdmin: true))),
-            ),
-          ),
+        TopNotice.show(
+          text,
+          icon: Icons.receipt_long_rounded,
+          actionLabel: 'Xem',
+          onAction: () => pushPage(context, OrderDetailScreen(orderId: e.orderId!, isAdmin: true), key: 'order:${e.orderId}'),
         );
       }
     });

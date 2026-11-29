@@ -24,7 +24,9 @@ class CatalogService {
       if (key != null) {
         try {
           await LocalDb.instance.saveCache(key, res);
-        } catch (_) {/* lỗi SQLite không được làm hỏng việc gọi API */}
+        } catch (_) {
+          /* lỗi SQLite không được làm hỏng việc gọi API */
+        }
       }
       return res;
     } on ApiException catch (e) {
@@ -36,17 +38,16 @@ class CatalogService {
   }
 
   Future<Category> createCategory({required String name, String? description, XFile? image}) async =>
-      Category.fromJson(await _api.multipart('POST', '/categories', {
-        'name': name,
-        'description': description ?? '',
-      }, image: image));
+      Category.fromJson(await _api.multipart('POST', '/categories', {'name': name, 'description': description ?? ''}, image: image));
 
   Future<Category> updateCategory(int id, {required String name, String? description, XFile? image, bool removeImage = false}) async =>
-      Category.fromJson(await _api.multipart('PUT', '/categories/$id', {
-        'name': name,
-        'description': description ?? '',
-        'removeImage': removeImage.toString(),
-      }, image: image));
+      Category.fromJson(
+        await _api.multipart('PUT', '/categories/$id', {
+          'name': name,
+          'description': description ?? '',
+          'removeImage': removeImage.toString(),
+        }, image: image),
+      );
 
   Future<void> deleteCategory(int id) => _api.delete('/categories/$id');
 
@@ -55,13 +56,10 @@ class CatalogService {
   Future<Paged<Product>> products({int? categoryId, String? search, String sort = 'newest', int page = 1, int pageSize = 10}) async {
     final noSearch = search == null || search.trim().isEmpty;
     final key = noSearch ? 'products?cat=${categoryId ?? ''}&sort=$sort&page=$page&size=$pageSize' : null;
-    final res = await _withOfflineCache(key, () => _api.get('/products', query: {
-          'categoryId': categoryId,
-          'search': search,
-          'sort': sort,
-          'page': page,
-          'pageSize': pageSize,
-        }));
+    final res = await _withOfflineCache(
+      key,
+      () => _api.get('/products', query: {'categoryId': categoryId, 'search': search, 'sort': sort, 'page': page, 'pageSize': pageSize}),
+    );
     return Paged.fromJson(res, Product.fromJson);
   }
 
@@ -71,13 +69,13 @@ class CatalogService {
       Paged.fromJson(await _api.get('/products/$id/related', query: {'page': page, 'pageSize': pageSize}), Product.fromJson);
 
   Map<String, String> _productFields(String name, String? description, num price, int stock, String unit, int categoryId) => {
-        'name': name,
-        'description': description ?? '',
-        'price': price.toString(),
-        'stock': stock.toString(),
-        'unit': unit,
-        'categoryId': categoryId.toString(),
-      };
+    'name': name,
+    'description': description ?? '',
+    'price': price.toString(),
+    'stock': stock.toString(),
+    'unit': unit,
+    'categoryId': categoryId.toString(),
+  };
 
   Future<Product> createProduct({
     required String name,
@@ -87,8 +85,9 @@ class CatalogService {
     required String unit,
     required int categoryId,
     required XFile image,
-  }) async =>
-      Product.fromJson(await _api.multipart('POST', '/products', _productFields(name, description, price, stock, unit, categoryId), image: image));
+  }) async => Product.fromJson(
+    await _api.multipart('POST', '/products', _productFields(name, description, price, stock, unit, categoryId), image: image),
+  );
 
   Future<Product> updateProduct(
     int id, {
@@ -99,8 +98,15 @@ class CatalogService {
     required String unit,
     required int categoryId,
     XFile? image,
-  }) async =>
-      Product.fromJson(await _api.multipart('PUT', '/products/$id', _productFields(name, description, price, stock, unit, categoryId), image: image));
+
+    /// true: quay về ảnh trước lần đổi gần nhất (server giữ lại 1 ảnh cũ).
+    bool restorePreviousImage = false,
+  }) async => Product.fromJson(
+    await _api.multipart('PUT', '/products/$id', {
+      ..._productFields(name, description, price, stock, unit, categoryId),
+      if (restorePreviousImage) 'restorePreviousImage': 'true',
+    }, image: image),
+  );
 
   Future<void> deleteProduct(int id) => _api.delete('/products/$id');
 }

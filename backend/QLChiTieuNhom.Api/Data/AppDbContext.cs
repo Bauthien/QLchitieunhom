@@ -22,6 +22,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<GroupBudgetAlert> GroupBudgetAlerts => Set<GroupBudgetAlert>();
     public DbSet<GroupActivity> GroupActivities => Set<GroupActivity>();
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<GroupMemberPeriod> GroupMemberPeriods => Set<GroupMemberPeriod>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -183,6 +184,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasIndex(x => new { x.GroupId, x.CreatedAt });
             e.HasOne(x => x.Group).WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<GroupMemberPeriod>(e =>
+        {
+            e.HasIndex(x => new { x.GroupId, x.UserId });
+            e.HasOne(x => x.Group).WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
         });
 
         b.Entity<Notification>(e =>

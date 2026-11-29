@@ -70,104 +70,140 @@ class _ReturnRequestScreenState extends State<ReturnRequestScreen> {
   Widget build(BuildContext context) {
     final o = widget.order;
     return Scaffold(
-      appBar: AppBar(title: const Text('Yêu cầu trả hàng')),
+      appBar: AppBar(actions: const [HomeButton()], title: const Text('Yêu cầu trả hàng')),
       body: ResponsiveCenter(
         maxWidth: 760,
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.receipt_long_rounded, color: AppColors.primary),
-              title: Text('Đơn ${o.code}', style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text('${o.itemCount} sản phẩm · ${Fmt.money(o.totalAmount)}'
-                  '${o.returnDeadline != null ? '\nHạn trả hàng: ${Fmt.dateTime(o.returnDeadline!)}' : ''}'),
-              isThreeLine: o.returnDeadline != null,
-            ),
-          ),
-          const SizedBox(height: 14),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Lý do trả hàng', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
-                const SizedBox(height: 10),
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final r in _reasons) FilterPill(label: r, selected: _reason == r, onTap: () => setState(() => _reason = r)),
-                ]),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: _detail,
-                  maxLines: 3,
-                  maxLength: 300,
-                  decoration: const InputDecoration(labelText: 'Mô tả thêm (không bắt buộc)', alignLabelWithHint: true),
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.receipt_long_rounded, color: AppColors.primary),
+                title: Text('Đơn ${o.code}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text(
+                  '${o.itemCount} sản phẩm · ${Fmt.money(o.totalAmount)}'
+                  '${o.returnDeadline != null ? '\nHạn trả hàng: ${Fmt.dateTime(o.returnDeadline!)}' : ''}',
                 ),
-              ]),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Ảnh sản phẩm (${_images.length}/$_maxImages)',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
-                Text('Chụp rõ chỗ lỗi, tem nhãn hoặc sản phẩm bị giao sai', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
-                const SizedBox(height: 12),
-                Wrap(spacing: 10, runSpacing: 10, children: [
-                  for (var i = 0; i < _images.length; i++)
-                    Stack(children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: Image.memory(_images[i].$2, width: 96, height: 96, fit: BoxFit.cover),
-                      ),
-                      Positioned(
-                        right: 2,
-                        top: 2,
-                        child: InkWell(
-                          onTap: () => setState(() => _images.removeAt(i)),
-                          child: const CircleAvatar(radius: 12, backgroundColor: Colors.black54, child: Icon(Icons.close, size: 14, color: Colors.white)),
-                        ),
-                      ),
-                    ]),
-                  if (_images.length < _maxImages)
-                    InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: _pick,
-                      child: Container(
-                        width: 96,
-                        height: 96,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.primary, width: 1.4),
-                          color: AppColors.primarySoft,
-                        ),
-                        child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                          Icon(Icons.add_a_photo_outlined, color: AppColors.primaryDark),
-                          SizedBox(height: 4),
-                          Text('Thêm ảnh', style: TextStyle(fontSize: 12, color: AppColors.primaryDark)),
-                        ]),
-                      ),
-                    ),
-                ]),
-              ]),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Card(
-            color: AppColors.primarySoft,
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Text(
-                o.paymentMethod == 'FUND'
-                    ? 'Shop duyệt yêu cầu thì ${Fmt.money(o.totalAmount)} được hoàn ngay vào quỹ nhóm.'
-                    : 'Shop duyệt yêu cầu thì sẽ chuyển trả ${Fmt.money(o.totalAmount)} cho bạn và xác nhận đã hoàn tiền trên app.',
-                style: const TextStyle(color: AppColors.primaryDark),
+                isThreeLine: o.returnDeadline != null,
               ),
             ),
-          ),
-          const SizedBox(height: 16),
-          PrimaryButton(label: 'Gửi yêu cầu', icon: Icons.send_rounded, loading: _sending, onPressed: _submit),
-          const SizedBox(height: 24),
-        ]),
+            const SizedBox(height: 14),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Lý do trả hàng',
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final r in _reasons) FilterPill(label: r, selected: _reason == r, onTap: () => setState(() => _reason = r)),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: _detail,
+                      maxLines: 3,
+                      maxLength: 300,
+                      decoration: const InputDecoration(labelText: 'Mô tả thêm (không bắt buộc)', alignLabelWithHint: true),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Ảnh sản phẩm (${_images.length}/$_maxImages)',
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy),
+                    ),
+                    Text(
+                      'Chụp rõ chỗ lỗi, tem nhãn hoặc sản phẩm bị giao sai',
+                      style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        for (var i = 0; i < _images.length; i++)
+                          Stack(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: Image.memory(_images[i].$2, width: 96, height: 96, fit: BoxFit.cover),
+                              ),
+                              Positioned(
+                                right: 2,
+                                top: 2,
+                                child: InkWell(
+                                  onTap: () => setState(() => _images.removeAt(i)),
+                                  child: const CircleAvatar(
+                                    radius: 12,
+                                    backgroundColor: Colors.black54,
+                                    child: Icon(Icons.close, size: 14, color: Colors.white),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        if (_images.length < _maxImages)
+                          InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: _pick,
+                            child: Container(
+                              width: 96,
+                              height: 96,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: AppColors.primary, width: 1.4),
+                                color: AppColors.primarySoft,
+                              ),
+                              child: const Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.add_a_photo_outlined, color: AppColors.primaryDark),
+                                  SizedBox(height: 4),
+                                  Text('Thêm ảnh', style: TextStyle(fontSize: 12, color: AppColors.primaryDark)),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Card(
+              color: AppColors.primarySoft,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Text(
+                  o.paymentMethod == 'FUND'
+                      ? 'Shop duyệt yêu cầu thì ${Fmt.money(o.totalAmount)} được hoàn ngay vào quỹ nhóm.'
+                      : 'Shop duyệt yêu cầu thì sẽ chuyển trả ${Fmt.money(o.totalAmount)} cho bạn và xác nhận đã hoàn tiền trên app.',
+                  style: const TextStyle(color: AppColors.primaryDark),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            PrimaryButton(label: 'Gửi yêu cầu', icon: Icons.send_rounded, loading: _sending, onPressed: _submit),
+            const SizedBox(height: 24),
+          ],
+        ),
       ),
     );
   }

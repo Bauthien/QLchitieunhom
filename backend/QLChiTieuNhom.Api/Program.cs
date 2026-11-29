@@ -101,6 +101,12 @@ app.UseExceptionHandler(e => e.Run(async ctx =>
 }));
 
 app.UseCors();
+// Dữ liệu API luôn mới: cấm trình duyệt / proxy lưu tạm (tránh màn hình hiện trạng thái đơn cũ)
+app.Use(async (ctx, next) =>
+{
+    if (ctx.Request.Path.StartsWithSegments("/api")) ctx.Response.Headers.CacheControl = "no-store";
+    await next();
+});
 // Có bản web của app trong wwwroot (chạy chia_se_web.bat) thì "/" mở luôn app
 var webIndex = Path.Combine(app.Environment.WebRootPath ?? "", "index.html");
 var hasWebApp = File.Exists(webIndex);

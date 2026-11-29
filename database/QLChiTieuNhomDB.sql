@@ -53,6 +53,7 @@ CREATE TABLE [Products] (
     [Stock] int NOT NULL,
     [Unit] nvarchar(30) NOT NULL,
     [ImageUrl] nvarchar(max) NULL,
+    [PreviousImageUrl] nvarchar(max) NULL,
     [CategoryId] int NOT NULL,
     [CreatedAt] datetime2 NOT NULL,
     [UpdatedAt] datetime2 NULL,
@@ -194,6 +195,19 @@ CREATE TABLE [GroupFundTransactions] (
     CONSTRAINT [PK_GroupFundTransactions] PRIMARY KEY ([Id]),
     CONSTRAINT [FK_GroupFundTransactions_Groups_GroupId] FOREIGN KEY ([GroupId]) REFERENCES [Groups] ([Id]) ON DELETE CASCADE,
     CONSTRAINT [FK_GroupFundTransactions_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE NO ACTION
+);
+GO
+
+
+CREATE TABLE [GroupMemberPeriods] (
+    [Id] int NOT NULL IDENTITY,
+    [GroupId] int NOT NULL,
+    [UserId] int NOT NULL,
+    [JoinedAt] datetime2 NOT NULL,
+    [LeftAt] datetime2 NULL,
+    CONSTRAINT [PK_GroupMemberPeriods] PRIMARY KEY ([Id]),
+    CONSTRAINT [FK_GroupMemberPeriods_Groups_GroupId] FOREIGN KEY ([GroupId]) REFERENCES [Groups] ([Id]) ON DELETE CASCADE,
+    CONSTRAINT [FK_GroupMemberPeriods_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE NO ACTION
 );
 GO
 
@@ -351,6 +365,14 @@ GO
 
 
 CREATE INDEX [IX_GroupFundTransactions_UserId] ON [GroupFundTransactions] ([UserId]);
+GO
+
+
+CREATE INDEX [IX_GroupMemberPeriods_GroupId_UserId] ON [GroupMemberPeriods] ([GroupId], [UserId]);
+GO
+
+
+CREATE INDEX [IX_GroupMemberPeriods_UserId] ON [GroupMemberPeriods] ([UserId]);
 GO
 
 

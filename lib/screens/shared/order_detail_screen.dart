@@ -58,10 +58,14 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
   void _reload() => setState(() => _future = _orders.order(widget.orderId));
 
-  Future<void> _done(Future<void> Function() action, String message) async {
-    if (await runAction(context, action, success: message)) {
+  /// Chạy thao tác, xong thì hiện NGAY đơn mới server trả về (không đọc lại, tránh thấy trạng thái cũ),
+  /// nhờ vậy nút bước tiếp theo (Đang giao, Hoàn thành...) hiện ra liền.
+  Future<void> _done(Future<Object?> Function() action, String message) async {
+    Object? result;
+    if (await runAction(context, () async => result = await action(), success: message)) {
       _changed = true;
-      _reload();
+      if (!mounted) return;
+      setState(() => _future = result is Order ? Future.value(result as Order) : _orders.order(widget.orderId));
     }
   }
 
@@ -72,8 +76,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       title: 'Hủy đơn ${o.code}',
       message: o.isPaid
           ? (o.paymentMethod == 'FUND'
-              ? 'Đơn đã trả bằng quỹ nhóm, hủy đơn thì ${Fmt.money(o.totalAmount)} được hoàn lại quỹ ngay.'
-              : 'Đơn đã thanh toán, shop sẽ hoàn lại ${Fmt.money(o.totalAmount)} cho bạn.')
+                ? 'Đơn đã trả bằng quỹ nhóm, hủy đơn thì ${Fmt.money(o.totalAmount)} được hoàn lại quỹ ngay.'
+                : 'Đơn đã thanh toán, shop sẽ hoàn lại ${Fmt.money(o.totalAmount)} cho bạn.')
           : 'Vui lòng cho shop biết lý do hủy đơn:',
       presets: const [
         'Muốn đổi địa chỉ / số điện thoại nhận hàng',
@@ -115,11 +119,13 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   }
 
   Future<void> _approveReturn(Order o) async {
-    final ok = await confirmDialog(context,
-        title: 'Chấp nhận trả hàng',
-        message: o.paymentMethod == 'FUND'
-            ? 'Hàng được nhập lại kho, ${Fmt.money(o.totalAmount)} hoàn ngay vào quỹ nhóm.'
-            : 'Hàng được nhập lại kho. Sau khi chuyển trả ${Fmt.money(o.totalAmount)} cho khách, bấm "Xác nhận đã hoàn tiền".');
+    final ok = await confirmDialog(
+      context,
+      title: 'Chấp nhận trả hàng',
+      message: o.paymentMethod == 'FUND'
+          ? 'Hàng được nhập lại kho, ${Fmt.money(o.totalAmount)} hoàn ngay vào quỹ nhóm.'
+          : 'Hàng được nhập lại kho. Sau khi chuyển trả ${Fmt.money(o.totalAmount)} cho khách, bấm "Xác nhận đã hoàn tiền".',
+    );
     if (!ok || !mounted) return;
     await _done(() => _admin.reviewReturn(widget.orderId, approve: true), 'Đã chấp nhận yêu cầu trả hàng');
   }
@@ -137,8 +143,11 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   }
 
   Future<void> _confirmRefund(Order o) async {
-    final ok = await confirmDialog(context,
-        title: 'Xác nhận hoàn tiền', message: 'Bạn đã chuyển trả ${Fmt.money(o.refundAmount ?? o.totalAmount)} cho khách?');
+    final ok = await confirmDialog(
+      context,
+      title: 'Xác nhận hoàn tiền',
+      message: 'Bạn đã chuyển trả ${Fmt.money(o.refundAmount ?? o.totalAmount)} cho khách?',
+    );
     if (!ok || !mounted) return;
     await _done(() => _admin.confirmRefund(widget.orderId), 'Đã xác nhận hoàn tiền');
   }
@@ -157,7 +166,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         if (!didPop) Navigator.pop(context, _changed);
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('Chi tiết đơn hàng')),
+        appBar: AppBar(actions: const [HomeButton()], title: const Text('Chi tiết đơn hàng')),
         body: FutureBuilder<Order>(
           future: _future,
           builder: (context, snap) {
@@ -166,19 +175,22 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             final o = snap.data!;
             return ResponsiveCenter(
               maxWidth: 860,
-              child: ListView(padding: const EdgeInsets.all(16), children: [
-                _header(o),
-                const SizedBox(height: 14),
-                _timeline(o),
-                const SizedBox(height: 14),
-                _infoCard(o),
-                const SizedBox(height: 14),
-                _itemsCard(o),
-                const SizedBox(height: 14),
-                if (_hasAfterSale(o)) ...[_afterSaleCard(o), const SizedBox(height: 14)],
-                _actions(o),
-                const SizedBox(height: 24),
-              ]),
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  _header(o),
+                  const SizedBox(height: 14),
+                  _timeline(o),
+                  const SizedBox(height: 14),
+                  _infoCard(o),
+                  const SizedBox(height: 14),
+                  _itemsCard(o),
+                  const SizedBox(height: 14),
+                  if (_hasAfterSale(o)) ...[_afterSaleCard(o), const SizedBox(height: 14)],
+                  _actions(o),
+                  const SizedBox(height: 24),
+                ],
+              ),
             );
           },
         ),
@@ -194,18 +206,26 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         gradient: LinearGradient(colors: [info.color, info.color.withValues(alpha: 0.75)]),
         borderRadius: BorderRadius.circular(18),
       ),
-      child: Row(children: [
-        Icon(info.icon, color: Colors.white, size: 40),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(info.label, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 2),
-            Text('Mã đơn: ${o.code}', style: const TextStyle(color: Colors.white)),
-            Text('Đặt lúc ${Fmt.dateTime(o.createdAt)}', style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 12)),
-          ]),
-        ),
-      ]),
+      child: Row(
+        children: [
+          Icon(info.icon, color: Colors.white, size: 40),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  info.label,
+                  style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 2),
+                Text('Mã đơn: ${o.code}', style: const TextStyle(color: Colors.white)),
+                Text('Đặt lúc ${Fmt.dateTime(o.createdAt)}', style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 12)),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -215,26 +235,33 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     return Card(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
-        child: Row(children: [
-          for (var i = 0; i < OrderStatusInfo.order.length; i++) ...[
-            Expanded(
-              child: Column(children: [
-                CircleAvatar(
-                  radius: 16,
-                  backgroundColor: i <= current ? AppColors.primary : AppColors.border,
-                  child: Icon(OrderStatusInfo.of(OrderStatusInfo.order[i]).icon, size: 16, color: Colors.white),
-                ),
-                const SizedBox(height: 6),
-                Text(OrderStatusInfo.of(OrderStatusInfo.order[i]).label,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
+        child: Row(
+          children: [
+            for (var i = 0; i < OrderStatusInfo.order.length; i++) ...[
+              Expanded(
+                child: Column(
+                  children: [
+                    CircleAvatar(
+                      radius: 16,
+                      backgroundColor: i <= current ? AppColors.primary : AppColors.border,
+                      child: Icon(OrderStatusInfo.of(OrderStatusInfo.order[i]).icon, size: 16, color: Colors.white),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      OrderStatusInfo.of(OrderStatusInfo.order[i]).label,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
                         fontSize: 11,
                         fontWeight: i == current ? FontWeight.w800 : FontWeight.w500,
-                        color: i <= current ? AppColors.navy : AppColors.textHint)),
-              ]),
-            ),
+                        color: i <= current ? AppColors.navy : AppColors.textHint,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
-        ]),
+        ),
       ),
     );
   }
@@ -242,38 +269,57 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   Widget _infoCard(Order o) {
     final pm = PaymentMethodInfo.of(o.paymentMethod);
     Widget row(IconData icon, String label, Widget value) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(icon, size: 20, color: AppColors.textSecondary),
-            const SizedBox(width: 10),
-            SizedBox(width: 110, child: Text(label, style: TextStyle(color: AppColors.textSecondary))),
-            Expanded(child: value),
-          ]),
-        );
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 20, color: AppColors.textSecondary),
+          const SizedBox(width: 10),
+          SizedBox(
+            width: 110,
+            child: Text(label, style: TextStyle(color: AppColors.textSecondary)),
+          ),
+          Expanded(child: value),
+        ],
+      ),
+    );
     Text v(String s) => Text(s, style: const TextStyle(fontWeight: FontWeight.w600));
 
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Thông tin nhận hàng', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
-          const SizedBox(height: 8),
-          if (widget.isAdmin) row(Icons.account_circle_outlined, 'Khách hàng', v('${o.userName} (${o.userEmail})')),
-          row(Icons.person_outline, 'Người nhận', v(o.receiverName)),
-          row(Icons.phone_outlined, 'Điện thoại', v(o.phone)),
-          row(Icons.location_on_outlined, 'Địa chỉ', v(o.address)),
-          if (o.note?.isNotEmpty == true) row(Icons.sticky_note_2_outlined, 'Ghi chú', v(o.note!)),
-          if (o.groupName != null) row(Icons.groups_outlined, 'Chi tiêu nhóm', v(o.groupName!)),
-          const Divider(height: 24),
-          row(pm.icon, 'Thanh toán', v(pm.label)),
-          row(Icons.receipt_long_outlined, 'Trạng thái TT',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Thông tin nhận hàng',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy),
+            ),
+            const SizedBox(height: 8),
+            if (widget.isAdmin) row(Icons.account_circle_outlined, 'Khách hàng', v('${o.userName} (${o.userEmail})')),
+            row(Icons.person_outline, 'Người nhận', v(o.receiverName)),
+            row(Icons.phone_outlined, 'Điện thoại', v(o.phone)),
+            row(Icons.location_on_outlined, 'Địa chỉ', v(o.address)),
+            if (o.note?.isNotEmpty == true) row(Icons.sticky_note_2_outlined, 'Ghi chú', v(o.note!)),
+            if (o.groupName != null) row(Icons.groups_outlined, 'Chi tiêu nhóm', v(o.groupName!)),
+            const Divider(height: 24),
+            row(pm.icon, 'Thanh toán', v(pm.label)),
+            row(
+              Icons.receipt_long_outlined,
+              'Trạng thái TT',
               Align(
                 alignment: Alignment.centerLeft,
                 child: o.isPaid
-                    ? Pill(text: 'Đã thanh toán${o.paidAt != null ? ' · ${Fmt.dateTime(o.paidAt!)}' : ''}', color: AppColors.success, icon: Icons.check_circle)
+                    ? Pill(
+                        text: 'Đã thanh toán${o.paidAt != null ? ' · ${Fmt.dateTime(o.paidAt!)}' : ''}',
+                        color: AppColors.success,
+                        icon: Icons.check_circle,
+                      )
                     : const Pill(text: 'Chưa thanh toán', color: AppColors.warning, icon: Icons.schedule),
-              )),
-        ]),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -282,31 +328,61 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Sản phẩm (${o.itemCount})', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
-          const SizedBox(height: 8),
-          for (final i in o.items)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Row(children: [
-                AppImage(url: i.productImage, seed: i.productName, icon: productIcon(i.productName), width: 56, height: 56, radius: BorderRadius.circular(10)),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(i.productName, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 2),
-                    Text('${Fmt.money(i.unitPrice)} × ${i.quantity}', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
-                  ]),
-                ),
-                Text(Fmt.money(i.lineTotal), style: const TextStyle(fontWeight: FontWeight.w700)),
-              ]),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Sản phẩm (${o.itemCount})',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy),
             ),
-          const Divider(height: 24),
-          Row(children: [
-            const Expanded(child: Text('Tổng cộng', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
-            Text(Fmt.money(o.totalAmount), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.accent)),
-          ]),
-        ]),
+            const SizedBox(height: 8),
+            for (final i in o.items)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  children: [
+                    AppImage(
+                      url: i.productImage,
+                      seed: i.productName,
+                      icon: productIcon(i.productName),
+                      width: 56,
+                      height: 56,
+                      radius: BorderRadius.circular(10),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            i.productName,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          const SizedBox(height: 2),
+                          Text('${Fmt.money(i.unitPrice)} × ${i.quantity}', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                        ],
+                      ),
+                    ),
+                    Text(Fmt.money(i.lineTotal), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  ],
+                ),
+              ),
+            const Divider(height: 24),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text('Tổng cộng', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                ),
+                Text(
+                  Fmt.money(o.totalAmount),
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.accent),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -316,73 +392,113 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   /// Thông tin hủy đơn / trả hàng / hoàn tiền.
   Widget _afterSaleCard(Order o) {
     Widget line(String label, Widget value) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(width: 120, child: Text(label, style: TextStyle(color: AppColors.textSecondary))),
-            Expanded(child: value),
-          ]),
-        );
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 120,
+            child: Text(label, style: TextStyle(color: AppColors.textSecondary)),
+          ),
+          Expanded(child: value),
+        ],
+      ),
+    );
     Text v(String s) => Text(s, style: const TextStyle(fontWeight: FontWeight.w600));
-    Widget pill((String, Color) x, IconData icon) =>
-        Align(alignment: Alignment.centerLeft, child: Pill(text: x.$1, color: x.$2, icon: icon));
+    Widget pill((String, Color) x, IconData icon) => Align(
+      alignment: Alignment.centerLeft,
+      child: Pill(text: x.$1, color: x.$2, icon: icon),
+    );
 
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (o.cancelReason != null) ...[
-            Text('Thông tin hủy đơn', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
-            const SizedBox(height: 6),
-            line('Người hủy', v(o.cancelledBy == 'Admin' ? 'Shop (Admin)' : 'Khách hàng')),
-            line('Lý do', v(o.cancelReason!)),
-          ],
-          if (o.returnStatus != null) ...[
-            if (o.cancelReason != null) const Divider(height: 24),
-            Text('Yêu cầu trả hàng', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
-            const SizedBox(height: 6),
-            line('Trạng thái', pill(AfterSaleInfo.returnStatus(o.returnStatus!), Icons.assignment_return_rounded)),
-            if (o.returnRequestedAt != null) line('Gửi lúc', v(Fmt.dateTime(o.returnRequestedAt!))),
-            line('Lý do', v(o.returnReason ?? '')),
-            if (o.returnImages.isNotEmpty)
-              line('Ảnh', Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final url in o.returnImages)
-                  InkWell(
-                    onTap: () => showDialog(
-                      context: context,
-                      builder: (c) => Dialog(
-                        child: InkWell(onTap: () => Navigator.pop(c), child: AppImage(url: url, fit: BoxFit.contain, radius: BorderRadius.circular(12))),
-                      ),
-                    ),
-                    child: AppImage(url: url, width: 72, height: 72, radius: BorderRadius.circular(10)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (o.cancelReason != null) ...[
+              Text(
+                'Thông tin hủy đơn',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy),
+              ),
+              const SizedBox(height: 6),
+              line('Người hủy', v(o.cancelledBy == 'Admin' ? 'Shop (Admin)' : 'Khách hàng')),
+              line('Lý do', v(o.cancelReason!)),
+            ],
+            if (o.returnStatus != null) ...[
+              if (o.cancelReason != null) const Divider(height: 24),
+              Text(
+                'Yêu cầu trả hàng',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy),
+              ),
+              const SizedBox(height: 6),
+              line('Trạng thái', pill(AfterSaleInfo.returnStatus(o.returnStatus!), Icons.assignment_return_rounded)),
+              if (o.returnRequestedAt != null) line('Gửi lúc', v(Fmt.dateTime(o.returnRequestedAt!))),
+              line('Lý do', v(o.returnReason ?? '')),
+              if (o.returnImages.isNotEmpty)
+                line(
+                  'Ảnh',
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final url in o.returnImages)
+                        InkWell(
+                          onTap: () => showDialog(
+                            context: context,
+                            builder: (c) => Dialog(
+                              child: InkWell(
+                                onTap: () => Navigator.pop(c),
+                                child: AppImage(url: url, fit: BoxFit.contain, radius: BorderRadius.circular(12)),
+                              ),
+                            ),
+                          ),
+                          child: AppImage(url: url, width: 72, height: 72, radius: BorderRadius.circular(10)),
+                        ),
+                    ],
                   ),
-              ])),
-            if (o.returnNote != null) line('Phản hồi của shop', v(o.returnNote!)),
+                ),
+              if (o.returnNote != null) line('Phản hồi của shop', v(o.returnNote!)),
+            ],
+            if (o.refundStatus != null) ...[
+              const Divider(height: 24),
+              Text(
+                'Hoàn tiền',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy),
+              ),
+              const SizedBox(height: 6),
+              line(
+                'Số tiền',
+                Text(
+                  Fmt.money(o.refundAmount ?? o.totalAmount),
+                  style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.accent),
+                ),
+              ),
+              line('Hoàn về', v(o.paymentMethod == 'FUND' ? 'Quỹ nhóm ${o.groupName ?? ''}' : 'Tài khoản / tiền mặt của khách')),
+              line('Trạng thái', pill(AfterSaleInfo.refundStatus(o.refundStatus!), Icons.currency_exchange_rounded)),
+              if (o.refundedAt != null) line('Hoàn lúc', v(Fmt.dateTime(o.refundedAt!))),
+            ],
           ],
-          if (o.refundStatus != null) ...[
-            const Divider(height: 24),
-            Text('Hoàn tiền', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
-            const SizedBox(height: 6),
-            line('Số tiền', Text(Fmt.money(o.refundAmount ?? o.totalAmount), style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.accent))),
-            line('Hoàn về', v(o.paymentMethod == 'FUND' ? 'Quỹ nhóm ${o.groupName ?? ''}' : 'Tài khoản / tiền mặt của khách')),
-            line('Trạng thái', pill(AfterSaleInfo.refundStatus(o.refundStatus!), Icons.currency_exchange_rounded)),
-            if (o.refundedAt != null) line('Hoàn lúc', v(Fmt.dateTime(o.refundedAt!))),
-          ],
-        ]),
+        ),
       ),
     );
   }
 
   Widget _hint(String text) => Card(
-        color: AppColors.primarySoft,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(children: [
-            const Icon(Icons.info_outline_rounded, color: AppColors.primaryDark),
-            const SizedBox(width: 10),
-            Expanded(child: Text(text, style: const TextStyle(color: AppColors.primaryDark))),
-          ]),
-        ),
-      );
+    color: AppColors.primarySoft,
+    child: Padding(
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          const Icon(Icons.info_outline_rounded, color: AppColors.primaryDark),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(text, style: const TextStyle(color: AppColors.primaryDark)),
+          ),
+        ],
+      ),
+    ),
+  );
 
   Widget _actions(Order o) {
     if (widget.isAdmin) {
@@ -393,93 +509,123 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         'Shipping': ['Completed'],
       };
       final options = next[o.status] ?? [];
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (o.returnStatus == 'Requested')
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text('Khách yêu cầu trả hàng', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
-                const SizedBox(height: 12),
-                Wrap(spacing: 10, runSpacing: 10, children: [
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(backgroundColor: AppColors.success),
-                    onPressed: () => _approveReturn(o),
-                    icon: const Icon(Icons.check_circle_rounded),
-                    label: const Text('Chấp nhận trả hàng'),
-                  ),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
-                    onPressed: _rejectReturn,
-                    icon: const Icon(Icons.block_rounded),
-                    label: const Text('Từ chối'),
-                  ),
-                ]),
-              ]),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (o.returnStatus == 'Requested')
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Khách yêu cầu trả hàng',
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(backgroundColor: AppColors.success),
+                          onPressed: () => _approveReturn(o),
+                          icon: const Icon(Icons.check_circle_rounded),
+                          label: const Text('Chấp nhận trả hàng'),
+                        ),
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
+                          onPressed: _rejectReturn,
+                          icon: const Icon(Icons.block_rounded),
+                          label: const Text('Từ chối'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
-        if (o.refundStatus == 'Pending')
-          PrimaryButton(
-            label: 'Xác nhận đã hoàn tiền ${Fmt.money(o.refundAmount ?? o.totalAmount)}',
-            icon: Icons.currency_exchange_rounded,
-            color: AppColors.success,
-            onPressed: () => _confirmRefund(o),
-          ),
-        if (options.isNotEmpty)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text('Cập nhật trạng thái', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy)),
-                const SizedBox(height: 12),
-                Wrap(spacing: 10, runSpacing: 10, children: [
-                  for (final s in options)
-                    s == 'Cancelled'
-                        ? OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
-                            onPressed: () => _setStatus(s),
-                            icon: Icon(OrderStatusInfo.of(s).icon),
-                            label: const Text('Hủy đơn'),
-                          )
-                        : FilledButton.icon(
-                            style: FilledButton.styleFrom(backgroundColor: OrderStatusInfo.of(s).color),
-                            onPressed: () => _setStatus(s),
-                            icon: Icon(OrderStatusInfo.of(s).icon),
-                            label: Text('Chuyển sang: ${OrderStatusInfo.of(s).label}'),
-                          ),
-                ]),
-                if (o.status == 'Confirmed') ...[
-                  const SizedBox(height: 10),
-                  Text('Đơn đã xác nhận thì chỉ khách hàng được hủy (kèm lý do).',
-                      style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
-                ],
-              ]),
+          if (o.refundStatus == 'Pending')
+            PrimaryButton(
+              label: 'Xác nhận đã hoàn tiền ${Fmt.money(o.refundAmount ?? o.totalAmount)}',
+              icon: Icons.currency_exchange_rounded,
+              color: AppColors.success,
+              onPressed: () => _confirmRefund(o),
             ),
-          ),
-      ]);
+          if (options.isNotEmpty)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Cập nhật trạng thái',
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.navy),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        for (final s in options)
+                          s == 'Cancelled'
+                              ? OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
+                                  onPressed: () => _setStatus(s),
+                                  icon: Icon(OrderStatusInfo.of(s).icon),
+                                  label: const Text('Hủy đơn'),
+                                )
+                              : FilledButton.icon(
+                                  style: FilledButton.styleFrom(backgroundColor: OrderStatusInfo.of(s).color),
+                                  onPressed: () => _setStatus(s),
+                                  icon: Icon(OrderStatusInfo.of(s).icon),
+                                  label: Text('Chuyển sang: ${OrderStatusInfo.of(s).label}'),
+                                ),
+                      ],
+                    ),
+                    if (o.status == 'Confirmed') ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        'Đơn đã xác nhận thì chỉ khách hàng được hủy (kèm lý do).',
+                        style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+        ],
+      );
     }
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (o.canPayOnline)
-        PrimaryButton(label: 'Thanh toán ngay', icon: Icons.qr_code_scanner_rounded, color: AppColors.accent, onPressed: () => _pay(o)),
-      if (o.canCustomerCancel) ...[
-        const SizedBox(height: 10),
-        OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
-          onPressed: () => _cancel(o),
-          icon: const Icon(Icons.cancel_outlined),
-          label: const Text('Hủy đơn hàng'),
-        ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (o.canPayOnline)
+          PrimaryButton(label: 'Thanh toán ngay', icon: Icons.qr_code_scanner_rounded, color: AppColors.accent, onPressed: () => _pay(o)),
+        if (o.canCustomerCancel) ...[
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
+            onPressed: () => _cancel(o),
+            icon: const Icon(Icons.cancel_outlined),
+            label: const Text('Hủy đơn hàng'),
+          ),
+        ],
+        if (o.status == 'Shipping')
+          _hint('Đơn đang được giao nên không thể hủy. Sau khi nhận hàng, nếu có vấn đề bạn có thể yêu cầu trả hàng trong 7 ngày.'),
+        if (o.canRequestReturn)
+          OutlinedButton.icon(
+            onPressed: () => _requestReturn(o),
+            icon: const Icon(Icons.assignment_return_outlined),
+            label: Text('Yêu cầu trả hàng / hoàn tiền (hạn đến ${Fmt.date(o.returnDeadline!)})'),
+          ),
+        if (o.returnStatus == 'Requested') _hint('Shop đang xem xét yêu cầu trả hàng của bạn.'),
+        if (o.refundStatus == 'Pending')
+          _hint('Shop sẽ chuyển trả ${Fmt.money(o.refundAmount ?? o.totalAmount)} cho bạn trong thời gian sớm nhất.'),
       ],
-      if (o.status == 'Shipping') _hint('Đơn đang được giao nên không thể hủy. Sau khi nhận hàng, nếu có vấn đề bạn có thể yêu cầu trả hàng trong 7 ngày.'),
-      if (o.canRequestReturn)
-        OutlinedButton.icon(
-          onPressed: () => _requestReturn(o),
-          icon: const Icon(Icons.assignment_return_outlined),
-          label: Text('Yêu cầu trả hàng / hoàn tiền (hạn đến ${Fmt.date(o.returnDeadline!)})'),
-        ),
-      if (o.returnStatus == 'Requested') _hint('Shop đang xem xét yêu cầu trả hàng của bạn.'),
-      if (o.refundStatus == 'Pending') _hint('Shop sẽ chuyển trả ${Fmt.money(o.refundAmount ?? o.totalAmount)} cho bạn trong thời gian sớm nhất.'),
-    ]);
+    );
   }
 }

@@ -37,6 +37,21 @@ public class GroupMember
     public bool IsCoAdmin { get; set; }
 }
 
+/// <summary>
+/// Bảng GroupMemberPeriods: lịch sử ở trong nhóm (vào lúc nào, rời lúc nào). Rời rồi vào lại thì thêm một dòng mới.
+/// Dùng để chia đơn hàng đúng người có mặt lúc đặt, và giữ nguyên công nợ của người đã rời / bị xóa khỏi nhóm.
+/// </summary>
+public class GroupMemberPeriod
+{
+    public int Id { get; set; }
+    public int GroupId { get; set; }
+    public Group? Group { get; set; }
+    public int UserId { get; set; }
+    public User? User { get; set; }
+    public DateTime JoinedAt { get; set; } = DateTime.Now;
+    public DateTime? LeftAt { get; set; }
+}
+
 public static class FundTxType
 {
     public const string TopUp = "TopUp";       // thành viên nạp quỹ

@@ -53,6 +53,32 @@ public class GroupExpensesController(AppDbContext db, GroupMoney money, Notifica
         return Ok(new PagedResult<object>(paged.Items.Select(ToDto).ToList(), paged.Page, paged.PageSize, paged.TotalItems, paged.TotalPages));
     }
 
+    /// <summary>
+    /// Tóm tắt thu chi tự ghi trong tháng: tổng chi, tổng thu, số khoản,
+    /// mình đã trả hộ bao nhiêu và phần mình phải chịu bao nhiêu.
+    /// </summary>
+    [HttpGet("summary")]
+    public async Task<IActionResult> Summary(int groupId, int? month, int? year)
+    {
+        var uid = User.GetUserId();
+        if (!await IsMember(groupId)) return StatusCode(403, new { message = "Bạn không ở trong nhóm này" });
+        var start = new DateTime(year ?? DateTime.Today.Year, month ?? DateTime.Today.Month, 1);
+        var list = await db.GroupExpenses.Include(e => e.Shares)
+            .Where(e => e.GroupId == groupId && e.Date >= start && e.Date < start.AddMonths(1)).ToListAsync();
+        var spend = list.Where(e => e.Type == ExpenseType.Expense).ToList();
+        var income = list.Where(e => e.Type == ExpenseType.Income).ToList();
+        return Ok(new
+        {
+            month = start.Month, year = start.Year,
+            count = list.Count,
+            totalExpense = spend.Sum(e => e.Amount),
+            totalIncome = income.Sum(e => e.Amount),
+            myPaid = spend.Where(e => e.PaidById == uid).Sum(e => e.Amount),
+            myShare = spend.SelectMany(e => e.Shares).Where(s => s.UserId == uid).Sum(s => s.Amount),
+            myIncomeShare = income.SelectMany(e => e.Shares).Where(s => s.UserId == uid).Sum(s => s.Amount),
+        });
+    }
+
     [HttpPost]
     public async Task<IActionResult> Create(int groupId, ExpenseRequest req)
     {
@@ -196,7 +222,7 @@ public class GroupExpensesController(AppDbContext db, GroupMoney money, Notifica
             var uid = User.GetUserId();
             foreach (var s in e.Shares.Where(s => s.UserId != uid))
                 await notify.NotifyAsync(s.UserId, "expense", notifyTitle,
-                    $"Phần của bạn: {OrderMoney.Money(s.Amount)} (tổng {OrderMoney.Money(e.Amount)})", $"group:{groupId}");
+                    $"Phần của bạn: {OrderMoney.Money(s.Amount)} (tổng {OrderMoney.Money(e.Amount)})", $"expenses:{groupId}");
         }
         if (e.Type == ExpenseType.Expense)
         {

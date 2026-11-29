@@ -59,6 +59,9 @@ class GroupService {
           }),
           GroupExpense.fromJson);
 
+  Future<ExpenseSummary> expenseSummary(int id, {required int month, required int year}) async =>
+      ExpenseSummary.fromJson(await _api.get('/groups/$id/expenses/summary', query: {'month': month, 'year': year}));
+
   Future<void> uploadReceipt(int groupId, int id, XFile image) => _api.multipart('POST', '/groups/$groupId/expenses/$id/receipt', {}, image: image);
   Future<void> deleteReceipt(int groupId, int id) => _api.delete('/groups/$groupId/expenses/$id/receipt');
 
@@ -106,6 +109,8 @@ class GroupService {
   /// [fromUserId] null: mình là người trả. Mình là người nhận thì điền người đã trả mình.
   Future<String> settle(int id, {int? fromUserId, required int toUserId, required num amount, String? note}) async =>
       (await _api.post('/groups/$id/debts/settlements', {'fromUserId': fromUserId, 'toUserId': toUserId, 'amount': amount, 'note': note}))['message'];
+  /// Nhắc người đang nợ mình trả tiền (họ nhận thông báo).
+  Future<String> remind(int id, int userId) async => (await _api.post('/groups/$id/debts/remind/$userId'))['message'];
   Future<void> confirmSettlement(int id, int settlementId) => _api.post('/groups/$id/debts/settlements/$settlementId/confirm');
   Future<void> deleteSettlement(int id, int settlementId) => _api.delete('/groups/$id/debts/settlements/$settlementId');
 

@@ -22,6 +22,8 @@ class RealtimeEvent {
   final int? toUserId;
   final String? name;
   final String? byName;
+  /// Thông báo: mở gì khi bấm "Xem" (VD "debts:3", "order:12").
+  final String? link;
 
   const RealtimeEvent({
     required this.type,
@@ -35,6 +37,7 @@ class RealtimeEvent {
     this.toUserId,
     this.name,
     this.byName,
+    this.link,
   });
 
   bool get isOrder => type == 'order';
@@ -150,6 +153,7 @@ class RealtimeService {
       toUserId: m['toUserId'] as int?,
       name: (m['fromName'] ?? m['groupName'] ?? m['title']) as String?,
       byName: m['byName'] as String?,
+      link: m['link'] as String?,
     ));
   }
 }

@@ -91,10 +91,16 @@ public class ProductsController(AppDbContext db, FileStorageService files, Realt
         p.UpdatedAt = DateTime.Now;
         if (form.Image != null)
         {
-            // Có ảnh mới => lưu ảnh mới rồi xóa ảnh cũ
+            // Có ảnh mới => giữ ảnh đang dùng làm "ảnh trước" để quay lại được; ảnh trước nữa thì xóa
             var newUrl = await files.SaveImageAsync(form.Image, Folder);
-            files.Delete(p.ImageUrl);
+            files.Delete(p.PreviousImageUrl);
+            p.PreviousImageUrl = p.ImageUrl;
             p.ImageUrl = newUrl;
+        }
+        else if (form.RestorePreviousImage && p.PreviousImageUrl != null)
+        {
+            // Quay về ảnh cũ: đổi chỗ, ảnh vừa thay thành "ảnh trước" (bấm lần nữa để dùng lại)
+            (p.ImageUrl, p.PreviousImageUrl) = (p.PreviousImageUrl, p.ImageUrl);
         }
         await db.SaveChangesAsync();
         await realtime.CatalogChanged("product");
@@ -115,6 +121,7 @@ public class ProductsController(AppDbContext db, FileStorageService files, Realt
             return Conflict(new { message = $"Sản phẩm đã có trong {orderCount} đơn hàng, không thể xóa. Bạn có thể đặt tồn kho = 0 để ngừng bán." });
 
         files.Delete(p.ImageUrl); // xóa hình ảnh kèm theo
+        files.Delete(p.PreviousImageUrl);
         db.Products.Remove(p);    // CartItems liên quan tự xóa (cascade)
         await db.SaveChangesAsync();
         await realtime.CatalogChanged("product");

@@ -124,7 +124,11 @@ public class OrdersController(AppDbContext db, PaymentQrService payment, FileSto
     {
         var uid = User.GetUserId();
         var q = db.Orders.Include(o => o.User).Include(o => o.Group).Include(o => o.Items).Where(o => o.UserId == uid);
-        if (!string.IsNullOrWhiteSpace(status)) q = q.Where(o => o.Status == status);
+        // Ngoài trạng thái đơn còn lọc được: ReturnRequested (đang chờ duyệt trả), ReturnRejected (trả hàng thất bại), RefundPending
+        if (status == "ReturnRequested") q = q.Where(o => o.ReturnStatus == ReturnStatus.Requested);
+        else if (status == "ReturnRejected") q = q.Where(o => o.ReturnStatus == ReturnStatus.Rejected);
+        else if (status == "RefundPending") q = q.Where(o => o.RefundStatus == RefundStatus.Pending);
+        else if (!string.IsNullOrWhiteSpace(status)) q = q.Where(o => o.Status == status);
         if (!string.IsNullOrWhiteSpace(search))
         {
             var s = search.Trim();

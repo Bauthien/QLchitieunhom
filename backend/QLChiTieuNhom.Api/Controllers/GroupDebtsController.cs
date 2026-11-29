@@ -51,7 +51,10 @@ public class GroupDebtsController(AppDbContext db, GroupMoney money, Notificatio
         var from = req.FromUserId ?? uid;
         if (from != uid && req.ToUserId != uid) return BadRequest(new { message = "Chỉ ghi được khoản mình trả hoặc mình nhận" });
         if (from == req.ToUserId) return BadRequest(new { message = "Người trả và người nhận phải khác nhau" });
-        if (!memberIds.Contains(from) || !memberIds.Contains(req.ToUserId)) return BadRequest(new { message = "Hai người phải là thành viên nhóm" });
+        // Người kia có thể đã rời / bị xóa khỏi nhóm nhưng còn nợ cũ: chỉ cần từng ở trong nhóm
+        var counterpart = from == uid ? req.ToUserId : from;
+        if (!memberIds.Contains(counterpart) && !await db.GroupMemberPeriods.AnyAsync(p => p.GroupId == groupId && p.UserId == counterpart))
+            return BadRequest(new { message = "Người này chưa từng ở trong nhóm" });
         if (req.Amount < 1000 || req.Amount % 1 != 0) return BadRequest(new { message = "Số tiền tối thiểu 1.000 ₫, là số nguyên" });
 
         var receiverRecords = req.ToUserId == uid; // người nhận tự ghi thì coi như đã xác nhận
@@ -70,9 +73,25 @@ public class GroupDebtsController(AppDbContext db, GroupMoney money, Notificatio
         var other = receiverRecords ? from : req.ToUserId;
         await notify.NotifyAsync(other, "settlement",
             receiverRecords ? $"{names[uid]} đã xác nhận nhận {OrderMoney.Money(s.Amount)} từ bạn" : $"{names[uid]} báo đã trả bạn {OrderMoney.Money(s.Amount)}",
-            receiverRecords ? null : "Vào mục Công nợ của nhóm để xác nhận", $"group:{groupId}");
+            receiverRecords ? null : "Vào mục Công nợ của nhóm để xác nhận", $"debts:{groupId}");
         await realtime.GroupChanged(groupId, "debt");
         return Ok(new { message = receiverRecords ? "Đã ghi nhận khoản trả nợ" : "Đã báo trả nợ, chờ người nhận xác nhận" });
+    }
+
+    /// <summary>Nhắc một người đang nợ mình trả tiền (gửi thông báo cho họ, kèm số tiền theo gợi ý trả nợ).</summary>
+    [HttpPost("remind/{userId:int}")]
+    public async Task<IActionResult> Remind(int groupId, int userId)
+    {
+        var uid = User.GetUserId();
+        if (!await db.GroupMembers.AnyAsync(m => m.GroupId == groupId && m.UserId == uid))
+            return StatusCode(403, new { message = "Bạn không ở trong nhóm này" });
+        var (_, transfers) = await money.DebtsAsync(groupId);
+        var t = transfers.FirstOrDefault(x => x.FromUserId == userId && x.ToUserId == uid);
+        if (t == null) return BadRequest(new { message = "Người này không nợ bạn" });
+        var groupName = await db.Groups.Where(g => g.Id == groupId).Select(g => g.Name).FirstAsync();
+        await notify.NotifyAsync(userId, "settlement", $"{t.ToName} nhắc bạn trả {OrderMoney.Money(t.Amount)}",
+            $"Nhóm {groupName}. Vào mục Công nợ, chuyển tiền rồi bấm \"Tôi đã trả\"", $"debts:{groupId}");
+        return Ok(new { message = $"Đã nhắc {t.FromName} trả {OrderMoney.Money(t.Amount)}" });
     }
 
     [HttpPost("settlements/{id:int}/confirm")]
@@ -87,7 +106,7 @@ public class GroupDebtsController(AppDbContext db, GroupMoney money, Notificatio
         s.ConfirmedAt = DateTime.Now;
         GroupLog.Add(db, groupId, uid, $"đã xác nhận nhận {OrderMoney.Money(s.Amount)}");
         await db.SaveChangesAsync();
-        await notify.NotifyAsync(s.FromUserId, "settlement", $"{s.ToUser!.FullName} đã xác nhận nhận {OrderMoney.Money(s.Amount)}", null, $"group:{groupId}");
+        await notify.NotifyAsync(s.FromUserId, "settlement", $"{s.ToUser!.FullName} đã xác nhận nhận {OrderMoney.Money(s.Amount)}", null, $"debts:{groupId}");
         await realtime.GroupChanged(groupId, "debt");
         return Ok(new { message = "Đã xác nhận" });
     }
@@ -104,7 +123,7 @@ public class GroupDebtsController(AppDbContext db, GroupMoney money, Notificatio
         db.Settlements.Remove(s);
         await db.SaveChangesAsync();
         if (s.ToUserId == uid)
-            await notify.NotifyAsync(s.FromUserId, "settlement", $"Khoản trả {OrderMoney.Money(s.Amount)} chưa được xác nhận", "Người nhận báo chưa nhận được tiền", $"group:{groupId}");
+            await notify.NotifyAsync(s.FromUserId, "settlement", $"Khoản trả {OrderMoney.Money(s.Amount)} chưa được xác nhận", "Người nhận báo chưa nhận được tiền", $"debts:{groupId}");
         await realtime.GroupChanged(groupId, "debt");
         return Ok(new { message = s.ToUserId == uid ? "Đã từ chối" : "Đã hủy" });
     }

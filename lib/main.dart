@@ -9,6 +9,7 @@ import 'providers/auth_provider.dart';
 import 'providers/cart_provider.dart';
 import 'providers/theme_provider.dart';
 import 'screens/auth/auth_gate.dart';
+import 'widgets/app_nav.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -41,6 +42,7 @@ class QLChiTieuNhomApp extends StatelessWidget {
       title: 'QL Chi Tiêu Nhóm',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.current,
+      navigatorKey: appNavigatorKey,
       locale: const Locale('vi'),
       supportedLocales: const [Locale('vi'), Locale('en')],
       localizationsDelegates: const [

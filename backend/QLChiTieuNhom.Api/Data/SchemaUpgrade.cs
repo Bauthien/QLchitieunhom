@@ -35,6 +35,7 @@ public static class SchemaUpgrade
         END
         """,
         // Đợt 2: hủy đơn có lý do, trả hàng, hoàn tiền
+        "IF COL_LENGTH('Products','PreviousImageUrl') IS NULL ALTER TABLE [Products] ADD [PreviousImageUrl] nvarchar(500) NULL",
         "IF COL_LENGTH('Orders','CancelReason') IS NULL ALTER TABLE [Orders] ADD [CancelReason] nvarchar(500) NULL",
         "IF COL_LENGTH('Orders','CancelledBy') IS NULL ALTER TABLE [Orders] ADD [CancelledBy] nvarchar(20) NULL",
         "IF COL_LENGTH('Orders','CompletedAt') IS NULL ALTER TABLE [Orders] ADD [CompletedAt] datetime2 NULL",
@@ -200,7 +201,32 @@ public static class SchemaUpgrade
         END
         """,
         "IF COL_LENGTH('GroupExpenses','ReceiptUrl') IS NULL ALTER TABLE [GroupExpenses] ADD [ReceiptUrl] nvarchar(max) NULL",
+        // Lịch sử vào / rời nhóm
+        """
+        IF OBJECT_ID('GroupMemberPeriods') IS NULL
+        BEGIN
+            CREATE TABLE [GroupMemberPeriods] (
+                [Id] int NOT NULL IDENTITY,
+                [GroupId] int NOT NULL,
+                [UserId] int NOT NULL,
+                [JoinedAt] datetime2 NOT NULL,
+                [LeftAt] datetime2 NULL,
+                CONSTRAINT [PK_GroupMemberPeriods] PRIMARY KEY ([Id]),
+                CONSTRAINT [FK_GroupMemberPeriods_Groups_GroupId] FOREIGN KEY ([GroupId]) REFERENCES [Groups] ([Id]) ON DELETE CASCADE,
+                CONSTRAINT [FK_GroupMemberPeriods_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE NO ACTION
+            );
+            CREATE INDEX [IX_GroupMemberPeriods_GroupId_UserId] ON [GroupMemberPeriods] ([GroupId], [UserId]);
+            CREATE INDEX [IX_GroupMemberPeriods_UserId] ON [GroupMemberPeriods] ([UserId]);
+        END
+        """,
     ];
+
+    /// <summary>Thành viên hiện tại chưa có lịch sử (dữ liệu tạo trước khi có bảng lịch sử) thì thêm một khoảng đang mở.</summary>
+    public static Task BackfillAsync(AppDbContext db) => db.Database.ExecuteSqlRawAsync("""
+        INSERT INTO [GroupMemberPeriods] ([GroupId], [UserId], [JoinedAt], [LeftAt])
+        SELECT m.[GroupId], m.[UserId], m.[JoinedAt], NULL FROM [GroupMembers] m
+        WHERE NOT EXISTS (SELECT 1 FROM [GroupMemberPeriods] p WHERE p.[GroupId] = m.[GroupId] AND p.[UserId] = m.[UserId] AND p.[LeftAt] IS NULL)
+        """);
 
     public static async Task RunAsync(AppDbContext db)
     {

@@ -107,6 +107,9 @@ class Product {
   final String categoryName;
   final DateTime createdAt;
 
+  /// Ảnh trước lần đổi gần nhất (chỉ admin dùng để quay lại).
+  final String? previousImageUrl;
+
   Product({
     required this.id,
     required this.name,
@@ -118,6 +121,7 @@ class Product {
     required this.categoryId,
     required this.categoryName,
     required this.createdAt,
+    this.previousImageUrl,
   });
 
   bool get inStock => stock > 0;
@@ -133,6 +137,7 @@ class Product {
         categoryId: j['categoryId'],
         categoryName: j['categoryName'] ?? '',
         createdAt: _dt(j['createdAt']),
+        previousImageUrl: j['previousImageUrl'],
       );
 
   /// Dùng khi lưu sản phẩm vào SQLite (bảng recent_products).
@@ -440,6 +445,9 @@ class GroupMemberStat {
   final String? avatarUrl;
   final DateTime? joinedAt;
 
+  /// Tiền mình góp quỹ đã được dùng để trả đơn trong tháng (tính như mình trả hộ).
+  final double fundUsed;
+
   /// Chữ cái đầu của tên (ảnh đại diện giữ chỗ).
   String get initials => name.trim().isEmpty ? '?' : name.trim().split(' ').last[0].toUpperCase();
 
@@ -454,6 +462,7 @@ class GroupMemberStat {
     this.isCoAdmin = false,
     this.avatarUrl,
     this.joinedAt,
+    this.fundUsed = 0,
   });
 
   factory GroupMemberStat.fromJson(Map<String, dynamic> j) => GroupMemberStat(
@@ -467,6 +476,7 @@ class GroupMemberStat {
         isCoAdmin: j['isCoAdmin'] ?? false,
         avatarUrl: j['avatarUrl'],
         joinedAt: j['joinedAt'] == null ? null : _dt(j['joinedAt']),
+        fundUsed: _d(j['fundUsed']),
       );
 }
 
@@ -486,6 +496,12 @@ class GroupDetail {
   /// Trưởng nhóm hoặc phó nhóm: được sửa nhóm, ngân sách, thêm / xóa thành viên.
   final bool canManage;
   final List<({String category, double limit, double spent})> categoryBudgets;
+  /// Công nợ của mình trong nhóm (từ trước đến nay): > 0 được nhận lại, < 0 đang nợ.
+  final double myNet;
+  /// Số khoản trả nợ người khác báo đã trả, đang chờ mình xác nhận.
+  final int pendingForMe;
+  /// Gợi ý trả nợ có liên quan đến mình (mình trả ai / ai trả mình).
+  final List<DebtTransfer> myTransfers;
   final int ownerId;
   final String ownerName;
   final bool isOwner;
@@ -514,6 +530,9 @@ class GroupDetail {
     this.endDate,
     this.canManage = false,
     this.categoryBudgets = const [],
+    this.myNet = 0,
+    this.pendingForMe = 0,
+    this.myTransfers = const [],
     required this.ownerId,
     required this.ownerName,
     required this.isOwner,
@@ -541,6 +560,9 @@ class GroupDetail {
         startDate: j['startDate'] == null ? null : _dt(j['startDate']),
         endDate: j['endDate'] == null ? null : _dt(j['endDate']),
         canManage: j['canManage'] ?? false,
+        myNet: _d(j['myNet']),
+        pendingForMe: j['pendingForMe'] ?? 0,
+        myTransfers: ((j['myTransfers'] as List?) ?? []).map((e) => DebtTransfer.fromJson(e)).toList(),
         categoryBudgets: ((j['categoryBudgets'] as List?) ?? [])
             .map((c) => (category: c['category'] as String, limit: _d(c['monthlyLimit']), spent: _d(c['spent'])))
             .toList(),
@@ -824,9 +846,18 @@ class DebtBalance {
   final double owed;
   /// > 0: được nhận lại, < 0: còn nợ.
   final double net;
-  DebtBalance({required this.userId, required this.name, this.avatarUrl, required this.paid, required this.owed, required this.net});
+  /// false: đã rời / bị xóa khỏi nhóm nhưng công nợ cũ vẫn giữ.
+  final bool isMember;
+  DebtBalance(
+      {required this.userId, required this.name, this.avatarUrl, required this.paid, required this.owed, required this.net, this.isMember = true});
   factory DebtBalance.fromJson(Map<String, dynamic> j) => DebtBalance(
-      userId: j['userId'], name: j['name'] ?? '', avatarUrl: j['avatarUrl'], paid: _d(j['paid']), owed: _d(j['owed']), net: _d(j['net']));
+      userId: j['userId'],
+      name: j['name'] ?? '',
+      avatarUrl: j['avatarUrl'],
+      paid: _d(j['paid']),
+      owed: _d(j['owed']),
+      net: _d(j['net']),
+      isMember: j['isMember'] ?? true);
 }
 
 class DebtTransfer {
@@ -985,5 +1016,24 @@ class GroupStats {
         series: (j['series'] as List).map((p) => (label: p['label'] as String, income: _d(p['income']), expense: _d(p['expense']))).toList(),
         byCategory: (j['byCategory'] as List).map((c) => MapEntry(c['category'] as String, _d(c['amount']))).toList(),
         byMember: (j['byMember'] as List).map((m) => (userId: m['userId'] as int, name: m['name'] as String, paid: _d(m['paid']))).toList(),
+      );
+}
+
+/// Tóm tắt thu chi tự ghi trong tháng của nhóm, kèm phần của mình.
+class ExpenseSummary {
+  final int count;
+  final double totalExpense;
+  final double totalIncome;
+  /// Mình đã trả hộ nhóm bao nhiêu (các khoản chi mình là người trả).
+  final double myPaid;
+  /// Phần mình phải chịu trong các khoản chi.
+  final double myShare;
+  ExpenseSummary({required this.count, required this.totalExpense, required this.totalIncome, required this.myPaid, required this.myShare});
+  factory ExpenseSummary.fromJson(Map<String, dynamic> j) => ExpenseSummary(
+        count: j['count'] ?? 0,
+        totalExpense: _d(j['totalExpense']),
+        totalIncome: _d(j['totalIncome']),
+        myPaid: _d(j['myPaid']),
+        myShare: _d(j['myShare']),
       );
 }

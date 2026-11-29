@@ -66,18 +66,30 @@ class AdminOrderListScreenState extends State<AdminOrderListScreen> {
       pageSize: 10,
     );
     // Số việc cần xử lý hiện trên chip lọc
-    _service.orderTodo().then((t) {
-      if (mounted) setState(() => _todo = {'Pending': t.pending, 'ReturnRequested': t.returnRequested, 'RefundPending': t.refundPending});
-    }).catchError((_) {});
+    _service
+        .orderTodo()
+        .then((t) {
+          if (mounted) {
+            setState(
+              () => _todo = {
+                'Pending': t.pending,
+                'ReturnRequested': t.returnRequested,
+                'RefundPending': t.refundPending,
+                'ReturnRejected': t.returnRejected,
+              },
+            );
+          }
+        })
+        .catchError((_) {});
   }
 
   /// Gọi từ AdminShell khi Admin chuyển sang tab Đơn hàng.
   void reload() => _reload();
 
   void _reload({bool resetPage = false}) => setState(() {
-        if (resetPage) _page = 1;
-        _load();
-      });
+    if (resetPage) _page = 1;
+    _load();
+  });
 
   Future<void> _pickRange() async {
     final now = DateTime.now();
@@ -95,6 +107,25 @@ class AdminOrderListScreenState extends State<AdminOrderListScreen> {
     }
   }
 
+  /// Bước tiếp theo của đơn (chờ xác nhận → đã xác nhận → đang giao → hoàn thành).
+  static const _next = {'Pending': 'Confirmed', 'Confirmed': 'Shipping', 'Shipping': 'Completed'};
+
+  /// Nút chuyển nhanh sang bước tiếp theo ngay trên danh sách, bấm xong nút đổi luôn sang bước sau.
+  Widget? _nextButton(Order o) {
+    final next = _next[o.status];
+    if (next == null) return null;
+    final info = OrderStatusInfo.of(next);
+    return FilledButton.tonalIcon(
+      onPressed: () async {
+        final ok = await confirmDialog(context, title: 'Cập nhật trạng thái', message: 'Chuyển đơn ${o.code} sang "${info.label}"?');
+        if (!ok || !mounted) return;
+        if (await runAction(context, () => _service.updateOrderStatus(o.id, next), success: 'Đã cập nhật: ${info.label}')) _reload();
+      },
+      icon: Icon(info.icon, size: 18),
+      label: Text('Chuyển sang: ${info.label}'),
+    );
+  }
+
   Future<void> _open(Order o) async {
     final changed = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: o.id, isAdmin: true)));
     if (changed == true) _reload();
@@ -103,75 +134,86 @@ class AdminOrderListScreenState extends State<AdminOrderListScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Quản lý đơn hàng'), automaticallyImplyLeading: false),
+      appBar: AppBar(actions: const [HomeButton()], title: const Text('Quản lý đơn hàng'), automaticallyImplyLeading: false),
       body: ResponsiveCenter(
-        child: Column(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: Row(children: [
-              Expanded(
-                child: TextField(
-                  controller: _search,
-                  onChanged: (_) {
-                    _debounce?.cancel();
-                    _debounce = Timer(const Duration(milliseconds: 400), () => _reload(resetPage: true));
-                  },
-                  decoration: const InputDecoration(hintText: 'Mã đơn, tên, SĐT, email...', prefixIcon: Icon(Icons.search_rounded)),
-                ),
-              ),
-              const SizedBox(width: 10),
-              _range == null
-                  ? OutlinedButton.icon(onPressed: _pickRange, icon: const Icon(Icons.date_range_rounded), label: const Text('Lọc ngày'))
-                  : InputChip(
-                      avatar: const Icon(Icons.date_range_rounded, size: 18, color: AppColors.primaryDark),
-                      label: Text('${Fmt.date(_range!.start)} - ${Fmt.date(_range!.end)}'),
-                      onPressed: _pickRange,
-                      onDeleted: () {
-                        _range = null;
-                        _reload(resetPage: true);
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _search,
+                      onChanged: (_) {
+                        _debounce?.cancel();
+                        _debounce = Timer(const Duration(milliseconds: 400), () => _reload(resetPage: true));
                       },
+                      decoration: const InputDecoration(hintText: 'Mã đơn, tên, SĐT, email...', prefixIcon: Icon(Icons.search_rounded)),
                     ),
-            ]),
-          ),
-          StatusFilterBar(
-            extra: const [('ReturnRequested', 'Yêu cầu trả hàng'), ('RefundPending', 'Chờ hoàn tiền')],
-            counts: _todo,
-            selected: _status,
-            onChanged: (s) {
-              _status = s;
-              _reload(resetPage: true);
-            },
-          ),
-          Expanded(
-            child: FutureBuilder<Paged<Order>>(
-              future: _future,
-              builder: (context, snap) {
-                if (snap.hasError) return ErrorView(error: snap.error!, onRetry: _reload);
-                if (!snap.hasData) return const LoadingView();
-                final data = snap.data!;
-                if (data.items.isEmpty) return const EmptyView(icon: Icons.receipt_long_outlined, title: 'Không có đơn hàng phù hợp');
-                return RefreshIndicator(
-                  onRefresh: () async => _reload(),
-                  child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), children: [
-                    for (final o in data.items) ...[
-                      OrderCard(order: o, showCustomer: true, onTap: () => _open(o)),
-                      const SizedBox(height: 10),
-                    ],
-                    PaginationBar(
-                      page: data.page,
-                      totalPages: data.totalPages,
-                      totalItems: data.totalItems,
-                      onPageChanged: (p) => setState(() {
-                        _page = p;
-                        _load();
-                      }),
-                    ),
-                  ]),
-                );
+                  ),
+                  const SizedBox(width: 10),
+                  _range == null
+                      ? OutlinedButton.icon(
+                          onPressed: _pickRange,
+                          icon: const Icon(Icons.date_range_rounded),
+                          label: const Text('Lọc ngày'),
+                        )
+                      : InputChip(
+                          avatar: const Icon(Icons.date_range_rounded, size: 18, color: AppColors.primaryDark),
+                          label: Text('${Fmt.date(_range!.start)} - ${Fmt.date(_range!.end)}'),
+                          onPressed: _pickRange,
+                          onDeleted: () {
+                            _range = null;
+                            _reload(resetPage: true);
+                          },
+                        ),
+                ],
+              ),
+            ),
+            StatusFilterBar(
+              extra: const [('ReturnRequested', 'Yêu cầu trả hàng'), ('RefundPending', 'Chờ hoàn tiền'), ('ReturnRejected', 'Trả hàng thất bại')],
+              counts: _todo,
+              selected: _status,
+              onChanged: (s) {
+                _status = s;
+                _reload(resetPage: true);
               },
             ),
-          ),
-        ]),
+            Expanded(
+              child: FutureBuilder<Paged<Order>>(
+                future: _future,
+                builder: (context, snap) {
+                  if (snap.hasError) return ErrorView(error: snap.error!, onRetry: _reload);
+                  if (!snap.hasData) return const LoadingView();
+                  final data = snap.data!;
+                  if (data.items.isEmpty) return const EmptyView(icon: Icons.receipt_long_outlined, title: 'Không có đơn hàng phù hợp');
+                  return RefreshIndicator(
+                    onRefresh: () async => _reload(),
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                      children: [
+                        for (final o in data.items) ...[
+                          OrderCard(order: o, showCustomer: true, onTap: () => _open(o), action: _nextButton(o)),
+                          const SizedBox(height: 10),
+                        ],
+                        PaginationBar(
+                          page: data.page,
+                          totalPages: data.totalPages,
+                          totalItems: data.totalItems,
+                          onPageChanged: (p) => setState(() {
+                            _page = p;
+                            _load();
+                          }),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

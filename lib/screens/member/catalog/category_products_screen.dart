@@ -34,7 +34,11 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.category.name),
-        actions: [CartIconButton(onPressed: () => openCart(context)), const SizedBox(width: 8)],
+        actions: [
+          CartIconButton(onPressed: () => openCart(context)),
+          const SizedBox(width: 8),
+          const HomeButton(),
+        ],
       ),
       body: PagedProductsView(
         future: _future,

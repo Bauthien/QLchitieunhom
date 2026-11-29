@@ -77,19 +77,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       // Server có thể vừa lưu số điện thoại / địa chỉ vào hồ sơ (lần đặt đầu tiên): tải lại hồ sơ
       context.read<AuthProvider>().refreshMe().catchError((_) {});
       final nav = Navigator.of(context);
-      final messenger = ScaffoldMessenger.of(context);
       // Đóng checkout + giỏ hàng (nếu mở dạng trang riêng), rồi mở trang tiếp theo
       nav.popUntil((r) => r.isFirst);
       if (!order.canPayOnline) {
         // COD, hoặc đã trả bằng quỹ nhóm
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              order.paymentMethod == 'FUND'
-                  ? 'Đặt hàng thành công! Đã trừ ${Fmt.money(order.totalAmount)} từ quỹ nhóm'
-                  : 'Đặt hàng thành công! Mã đơn: ${order.code}',
-            ),
-          ),
+        TopNotice.show(
+          order.paymentMethod == 'FUND'
+              ? 'Đặt hàng thành công! Đã trừ ${Fmt.money(order.totalAmount)} từ quỹ nhóm'
+              : 'Đặt hàng thành công! Mã đơn: ${order.code}',
+          icon: Icons.check_circle_rounded,
         );
         nav.push(MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: order.id)));
       } else {
@@ -106,7 +102,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Widget build(BuildContext context) {
     final cart = context.watch<CartProvider>().cart;
     return Scaffold(
-      appBar: AppBar(title: const Text('Đặt hàng')),
+      appBar: AppBar(actions: const [HomeButton()], title: const Text('Đặt hàng')),
       body: Form(
         key: _form,
         child: ResponsiveCenter(

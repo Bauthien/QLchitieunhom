@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -11,6 +12,7 @@ import '../../../core/network/realtime_service.dart';
 import '../../../core/web/web_nav.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../providers/auth_provider.dart';
 import '../../../core/utils/validators.dart';
 import '../../../data/models/models.dart';
 import '../../../data/services/group_service.dart';
@@ -72,9 +74,12 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
         })
         .catchError((_) {});
     // Thông báo mới nhất của nhóm này (ngân sách, khoản chi, nạp quỹ...)
-    NotificationApi().list(link: 'group:${widget.groupId}', pageSize: 3).then((p) {
-      if (mounted) setState(() => _news = p.items);
-    }).catchError((_) {});
+    NotificationApi()
+        .list(groupId: widget.groupId, pageSize: 3)
+        .then((p) {
+          if (mounted) setState(() => _news = p.items);
+        })
+        .catchError((_) {});
   }
 
   /// Thêm bạn bè thẳng vào nhóm (không cần gửi mã mời).
@@ -332,6 +337,63 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     if (mounted) setState(_load);
   }
 
+  /// Công nợ của bạn trong nhóm: khoản chờ bạn xác nhận, bạn cần trả ai / ai cần trả bạn. Bấm để vào trang Công nợ.
+  Widget _myDebtCard(GroupDetail g) {
+    final me = context.read<AuthProvider>().user?.id;
+    final net = g.myNet;
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => _open(GroupDebtsScreen(groupId: g.id)),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.swap_horiz_rounded, color: net < -1 ? AppColors.danger : AppColors.success),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      net.abs() < 1
+                          ? 'Công nợ của bạn: sòng phẳng'
+                          : (net > 0 ? 'Nhóm còn nợ bạn ${Fmt.money(net)}' : 'Bạn đang nợ ${Fmt.money(-net)}'),
+                      style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy),
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right_rounded),
+                ],
+              ),
+              if (g.pendingForMe > 0) ...[
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(color: AppColors.accent.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+                  child: Text(
+                    '${g.pendingForMe} khoản trả nợ đang chờ bạn xác nhận. Bấm để xem.',
+                    style: const TextStyle(color: AppColors.accent, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+              for (final t in g.myTransfers.take(3))
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    t.fromUserId == me
+                        ? '• Bạn cần trả ${t.toName} ${Fmt.money(t.amount)}'
+                        : '• ${t.fromName} cần trả bạn ${Fmt.money(t.amount)}',
+                    style: TextStyle(color: t.fromUserId == me ? AppColors.danger : AppColors.textSecondary),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   List<MemberRef> _memberRefs(GroupDetail g) => [for (final m in g.members) (id: m.userId, name: m.name)];
 
   Future<void> _toggleCoAdmin(GroupDetail g, GroupMemberStat m) async {
@@ -354,7 +416,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
       title: g.isOwner ? 'Xóa nhóm' : 'Rời nhóm',
       message: g.isOwner
           ? 'Xóa nhóm "${g.name}"? Các đơn hàng vẫn được giữ nhưng không còn thuộc nhóm.'
-          : 'Bạn có chắc muốn rời nhóm "${g.name}"?',
+          : 'Bạn có chắc muốn rời nhóm "${g.name}"? Công nợ cũ của bạn vẫn được giữ, vào lại nhóm sẽ tính tiếp đúng như cũ.',
       confirmText: g.isOwner ? 'Xóa nhóm' : 'Rời nhóm',
       danger: true,
     );
@@ -368,7 +430,13 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
   }
 
   Future<void> _removeMember(GroupDetail g, GroupMemberStat m) async {
-    final ok = await confirmDialog(context, title: 'Xóa thành viên', message: 'Xóa ${m.name} khỏi nhóm?', confirmText: 'Xóa', danger: true);
+    final ok = await confirmDialog(
+      context,
+      title: 'Xóa thành viên',
+      message: 'Xóa ${m.name} khỏi nhóm? Công nợ cũ của ${m.name} vẫn được giữ, không ai phải trả thay.',
+      confirmText: 'Xóa',
+      danger: true,
+    );
     if (!ok || !mounted) return;
     if (await runAction(context, () => _service.removeMember(g.id, m.userId), success: 'Đã xóa thành viên')) setState(_load);
   }
@@ -429,6 +497,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                     ];
                   },
                 ),
+              const HomeButton(),
             ],
           ),
           body: snap.hasError
@@ -447,6 +516,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                         _fundCard(g),
                         const SizedBox(height: 12),
                         _quickActions(g),
+                        if (g.pendingForMe > 0 || g.myTransfers.isNotEmpty) ...[const SizedBox(height: 12), _myDebtCard(g)],
                         if (_news.isNotEmpty) ...[const SizedBox(height: 12), _newsCard()],
                         const SizedBox(height: 12),
                         _monthPicker(),
@@ -511,7 +581,12 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
           () => _open(GroupExpensesScreen(groupId: g.id, members: _memberRefs(g), canManage: g.canManage)),
         ),
         const SizedBox(width: 8),
-        action(Icons.swap_horiz_rounded, 'Công nợ', AppColors.danger, () => _open(GroupDebtsScreen(groupId: g.id))),
+        action(
+          Icons.swap_horiz_rounded,
+          g.pendingForMe > 0 ? 'Công nợ (${g.pendingForMe})' : 'Công nợ',
+          AppColors.danger,
+          () => _open(GroupDebtsScreen(groupId: g.id)),
+        ),
         const SizedBox(width: 8),
         action(Icons.history_rounded, 'Nhật ký', AppColors.purple, () => _open(GroupActivityScreen(groupId: g.id))),
         const SizedBox(width: 8),
@@ -866,8 +941,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                         showTitles: true,
                         reservedSize: 44,
                         interval: step,
-                        getTitlesWidget: (v, meta) =>
-                            Text(Fmt.compact(v), style: TextStyle(fontSize: 10, color: AppColors.textSecondary)),
+                        getTitlesWidget: (v, meta) => Text(Fmt.compact(v), style: TextStyle(fontSize: 10, color: AppColors.textSecondary)),
                       ),
                     ),
                     bottomTitles: AxisTitles(
@@ -877,10 +951,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                           final m = g.monthly[v.toInt()];
                           return Padding(
                             padding: const EdgeInsets.only(top: 6),
-                            child: Text(
-                              'T${m.month}/${m.year % 100}',
-                              style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
-                            ),
+                            child: Text('T${m.month}/${m.year % 100}', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
                           );
                         },
                       ),
@@ -991,7 +1062,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
             children: [
               const Icon(Icons.notifications_active_rounded, color: AppColors.accent, size: 20),
               const SizedBox(width: 8),
-              Text('Thông báo mới nhất', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy)),
+              Text(
+                'Thông báo mới nhất',
+                style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy),
+              ),
             ],
           ),
           for (final n in _news)
@@ -1050,7 +1124,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(m.name, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.navy)),
+                      Text(
+                        m.name,
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.navy),
+                      ),
                       Text(m.email, style: TextStyle(color: AppColors.textSecondary)),
                       const SizedBox(height: 4),
                       Pill(
@@ -1087,12 +1164,18 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
               ),
             ),
             const SizedBox(height: 8),
-            Text('Hoạt động gần đây', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy)),
+            Text(
+              'Hoạt động gần đây',
+              style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy),
+            ),
             FutureBuilder<Paged<GroupActivityItem>>(
               future: activities,
               builder: (c, snap) {
                 if (!snap.hasData) {
-                  return const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()));
+                  return const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
                 }
                 final items = snap.data!.items.take(8).toList();
                 if (items.isEmpty) return const Padding(padding: EdgeInsets.all(12), child: Text('Chưa có hoạt động nào'));
@@ -1120,8 +1203,13 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     padding: const EdgeInsets.symmetric(vertical: 4),
     child: Row(
       children: [
-        Expanded(child: Text(label, style: TextStyle(color: AppColors.textSecondary))),
-        Text(value, style: TextStyle(fontWeight: FontWeight.w700, color: color)),
+        Expanded(
+          child: Text(label, style: TextStyle(color: AppColors.textSecondary)),
+        ),
+        Text(
+          value,
+          style: TextStyle(fontWeight: FontWeight.w700, color: color),
+        ),
       ],
     ),
   );
@@ -1148,7 +1236,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
           ],
         ],
       ),
-      subtitle: Text('Đã trả hộ ${Fmt.money(m.paid)} · ${m.orderCount} khoản'),
+      subtitle: Text('Đã trả hộ ${Fmt.money(m.paid)} · ${m.orderCount} khoản${m.fundUsed > 0 ? ' (có ${Fmt.money(m.fundUsed)} tiền góp quỹ đã dùng)' : ''}'),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

@@ -10,6 +10,8 @@ public class Product
     public int Stock { get; set; }
     public string Unit { get; set; } = "cái";
     public string? ImageUrl { get; set; }
+    /// <summary>Ảnh trước lần đổi gần nhất, giữ lại để quay về nếu ảnh mới không ưng.</summary>
+    public string? PreviousImageUrl { get; set; }
     public int CategoryId { get; set; }
     public Category? Category { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.Now;

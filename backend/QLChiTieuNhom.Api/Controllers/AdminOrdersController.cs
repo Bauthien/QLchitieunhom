@@ -36,6 +36,7 @@ public class AdminOrdersController(AppDbContext db, RealtimeNotifier realtime, N
         var q = db.Orders.Include(o => o.User).Include(o => o.Group).Include(o => o.Items).AsQueryable();
         if (status == "ReturnRequested") q = q.Where(o => o.ReturnStatus == ReturnStatus.Requested);
         else if (status == "RefundPending") q = q.Where(o => o.RefundStatus == RefundStatus.Pending);
+        else if (status == "ReturnRejected") q = q.Where(o => o.ReturnStatus == ReturnStatus.Rejected);
         else if (!string.IsNullOrWhiteSpace(status)) q = q.Where(o => o.Status == status);
         if (from.HasValue) q = q.Where(o => o.CreatedAt >= from.Value.Date);
         if (to.HasValue) q = q.Where(o => o.CreatedAt < to.Value.Date.AddDays(1));
@@ -55,6 +56,7 @@ public class AdminOrdersController(AppDbContext db, RealtimeNotifier realtime, N
         pending = await db.Orders.CountAsync(o => o.Status == OrderStatus.Pending),
         returnRequested = await db.Orders.CountAsync(o => o.ReturnStatus == ReturnStatus.Requested),
         refundPending = await db.Orders.CountAsync(o => o.RefundStatus == RefundStatus.Pending),
+        returnRejected = await db.Orders.CountAsync(o => o.ReturnStatus == ReturnStatus.Rejected),
     });
 
     [HttpPut("{id:int}/status")]

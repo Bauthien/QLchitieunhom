@@ -10,6 +10,7 @@ import '../../providers/theme_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/cart_provider.dart';
 import '../../widgets/common.dart';
+import '../shared/link_pages.dart';
 import '../shared/order_detail_screen.dart';
 import '../shared/profile_screen.dart';
 import 'cart/cart_screen.dart';
@@ -42,6 +43,9 @@ class _MemberShellState extends State<MemberShell> {
   @override
   void initState() {
     super.initState();
+    AppShells.goHome = () {
+      if (mounted) _select(MemberShell.tabHome);
+    };
     WidgetsBinding.instance.addPostFrameCallback((_) => context.read<CartProvider>().load().catchError((_) {}));
     // Realtime: shop xử lý đơn của mình (xác nhận, giao, duyệt trả hàng, hoàn tiền) thì báo ngay
     _realtime = RealtimeService.instance.events.listen((e) {
@@ -49,9 +53,14 @@ class _MemberShellState extends State<MemberShell> {
       // Cảnh báo ngân sách, khoản chi mới, trả nợ, nạp quỹ: hiện ngay (đơn hàng / bạn bè có thông báo riêng bên dưới)
       if (e.isNotification && const ['budget', 'expense', 'settlement', 'fund'].contains(e.action)) {
         if (context.read<ThemeProvider>().showPopups) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(e.name ?? ''), backgroundColor: e.action == 'budget' ? AppColors.danger : AppColors.navy));
+          final page = pageForLink(e.link);
+          TopNotice.show(
+            e.name ?? '',
+            error: e.action == 'budget',
+            icon: e.action == 'budget' ? Icons.warning_amber_rounded : null,
+            actionLabel: page == null ? null : 'Xem',
+            onAction: page == null ? null : () => pushPage(context, page, key: e.link),
+          );
         }
         return;
       }
@@ -65,22 +74,13 @@ class _MemberShellState extends State<MemberShell> {
             ? '${e.name} gửi lời mời kết bạn'
             : '${e.name} đã đồng ý kết bạn';
         if (context.read<ThemeProvider>().showPopups) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(text),
-              backgroundColor: AppColors.navy,
-              action: SnackBarAction(
-                label: 'Xem',
-                textColor: Colors.white,
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        e.isGroup ? GroupDetailScreen(groupId: e.groupId!) : FriendsScreen(initialTab: e.action == 'request' ? 1 : 0),
-                  ),
-                ),
-              ),
-            ),
+          TopNotice.show(
+            text,
+            icon: e.isGroup ? Icons.groups_rounded : Icons.people_alt_rounded,
+            actionLabel: 'Xem',
+            onAction: () => e.isGroup
+                ? pushPage(context, GroupDetailScreen(groupId: e.groupId!), key: 'group:${e.groupId}')
+                : pushPage(context, FriendsScreen(initialTab: e.action == 'request' ? 1 : 0), key: 'friends'),
           );
         }
         return;
@@ -96,16 +96,12 @@ class _MemberShellState extends State<MemberShell> {
       if (text == null) return;
       _groupsKey.currentState?.reload();
       if (context.read<ThemeProvider>().showPopups) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(text),
-            backgroundColor: AppColors.navy,
-            action: SnackBarAction(
-              label: 'Xem',
-              textColor: Colors.white,
-              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: e.orderId!))),
-            ),
-          ),
+        TopNotice.show(
+          text,
+          error: e.action == 'return-rejected',
+          icon: Icons.receipt_long_rounded,
+          actionLabel: 'Xem',
+          onAction: () => pushPage(context, OrderDetailScreen(orderId: e.orderId!), key: 'order:${e.orderId}'),
         );
       }
     });

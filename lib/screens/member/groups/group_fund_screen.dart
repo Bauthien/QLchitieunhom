@@ -22,13 +22,20 @@ class GroupFundScreen extends StatefulWidget {
 
   /// Mở luồng nạp quỹ (chọn số tiền -> quét VietQR). Trả về true nếu đã nạp xong.
   static Future<bool> startTopUp(BuildContext context, {required int groupId, double suggested = 0}) async {
-    final amount = await showDialog<int>(context: context, builder: (_) => _AmountDialog(suggested: suggested));
+    final amount = await showDialog<int>(
+      context: context,
+      builder: (_) => _AmountDialog(suggested: suggested),
+    );
     if (amount == null || !context.mounted) return false;
     try {
       final r = await GroupService().topUp(groupId, amount);
       if (!context.mounted) return false;
       final done = await Navigator.push<bool>(
-          context, MaterialPageRoute(builder: (_) => _TopUpScreen(groupId: groupId, transaction: r.transaction, payment: r.payment)));
+        context,
+        MaterialPageRoute(
+          builder: (_) => _TopUpScreen(groupId: groupId, transaction: r.transaction, payment: r.payment),
+        ),
+      );
       return done == true;
     } catch (e) {
       if (context.mounted) showSnack(context, e.toString(), error: true);
@@ -75,19 +82,24 @@ class _GroupFundScreenState extends State<GroupFundScreen> {
     final action = await showModalBottomSheet<String>(
       context: context,
       builder: (c) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(title: Text('Lệnh nạp ${t.code} · ${Fmt.money(t.amount)}', style: const TextStyle(fontWeight: FontWeight.w700))),
-          ListTile(
-            leading: const Icon(Icons.verified_rounded, color: AppColors.success),
-            title: const Text('Giả lập đã chuyển khoản'),
-            onTap: () => Navigator.pop(c, 'pay'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.delete_outline_rounded, color: AppColors.danger),
-            title: const Text('Hủy lệnh nạp'),
-            onTap: () => Navigator.pop(c, 'cancel'),
-          ),
-        ]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text('Lệnh nạp ${t.code} · ${Fmt.money(t.amount)}', style: const TextStyle(fontWeight: FontWeight.w700)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.verified_rounded, color: AppColors.success),
+              title: const Text('Giả lập đã chuyển khoản'),
+              onTap: () => Navigator.pop(c, 'pay'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline_rounded, color: AppColors.danger),
+              title: const Text('Hủy lệnh nạp'),
+              onTap: () => Navigator.pop(c, 'cancel'),
+            ),
+          ],
+        ),
       ),
     );
     if (!mounted || action == null) return;
@@ -102,7 +114,7 @@ class _GroupFundScreenState extends State<GroupFundScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Quỹ nhóm')),
+      appBar: AppBar(actions: const [HomeButton()], title: const Text('Quỹ nhóm')),
       body: FutureBuilder<GroupFund>(
         future: _future,
         builder: (context, snap) {
@@ -113,45 +125,57 @@ class _GroupFundScreenState extends State<GroupFundScreen> {
             onRefresh: () async => setState(_load),
             child: ResponsiveCenter(
               maxWidth: 860,
-              child: ListView(padding: const EdgeInsets.all(16), children: [
-                FundSummaryCard(
-                  balance: f.balance,
-                  contributed: f.contributedThisMonth,
-                  target: f.monthlyTarget,
-                  onTopUp: () => _topUp(f),
-                ),
-                SectionTitle('Đóng góp tháng ${DateTime.now().month}'),
-                Card(
-                  child: Column(children: [
-                    for (var i = 0; i < f.members.length; i++) ...[
-                      if (i > 0) const Divider(indent: 16, endIndent: 16, height: 1),
-                      _memberRow(f.members[i]),
-                    ],
-                  ]),
-                ),
-                const SectionTitle('Lịch sử quỹ'),
-                if (f.transactions.items.isEmpty)
-                  const Card(child: Padding(padding: EdgeInsets.all(20), child: Text('Chưa có giao dịch nào', textAlign: TextAlign.center)))
-                else
-                  Card(
-                    child: Column(children: [
-                      for (var i = 0; i < f.transactions.items.length; i++) ...[
-                        if (i > 0) const Divider(indent: 16, endIndent: 16, height: 1),
-                        _txRow(f.transactions.items[i]),
-                      ],
-                    ]),
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  FundSummaryCard(
+                    balance: f.balance,
+                    contributed: f.contributedThisMonth,
+                    target: f.monthlyTarget,
+                    onTopUp: () => _topUp(f),
                   ),
-                PaginationBar(
-                  page: f.transactions.page,
-                  totalPages: f.transactions.totalPages,
-                  totalItems: f.transactions.totalItems,
-                  onPageChanged: (p) => setState(() {
-                    _page = p;
-                    _load();
-                  }),
-                ),
-                const SizedBox(height: 16),
-              ]),
+                  SectionTitle('Đóng góp tháng ${DateTime.now().month}'),
+                  Card(
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < f.members.length; i++) ...[
+                          if (i > 0) const Divider(indent: 16, endIndent: 16, height: 1),
+                          _memberRow(f.members[i]),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SectionTitle('Lịch sử quỹ'),
+                  if (f.transactions.items.isEmpty)
+                    const Card(
+                      child: Padding(
+                        padding: EdgeInsets.all(20),
+                        child: Text('Chưa có giao dịch nào', textAlign: TextAlign.center),
+                      ),
+                    )
+                  else
+                    Card(
+                      child: Column(
+                        children: [
+                          for (var i = 0; i < f.transactions.items.length; i++) ...[
+                            if (i > 0) const Divider(indent: 16, endIndent: 16, height: 1),
+                            _txRow(f.transactions.items[i]),
+                          ],
+                        ],
+                      ),
+                    ),
+                  PaginationBar(
+                    page: f.transactions.page,
+                    totalPages: f.transactions.totalPages,
+                    totalItems: f.transactions.totalItems,
+                    onPageChanged: (p) => setState(() {
+                      _page = p;
+                      _load();
+                    }),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+              ),
             ),
           );
         },
@@ -164,31 +188,47 @@ class _GroupFundScreenState extends State<GroupFundScreen> {
     final ratio = m.target > 0 ? (m.contributed / m.target).clamp(0, 1).toDouble() : 0.0;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(children: [
-        UserAvatar(name: m.name, initials: m.name.trim().isEmpty ? '?' : m.name.trim().split(' ').last[0].toUpperCase(), url: m.avatarUrl, radius: 20),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(child: Text(m.name, style: const TextStyle(fontWeight: FontWeight.w700))),
-              Text(m.target > 0 ? '${Fmt.compact(m.contributed)} / ${Fmt.compact(m.target)}' : Fmt.money(m.contributed),
-                  style: TextStyle(fontWeight: FontWeight.w700, color: done ? AppColors.success : AppColors.navy)),
-            ]),
-            if (m.target > 0) ...[
-              const SizedBox(height: 6),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: LinearProgressIndicator(
-                  value: ratio,
-                  minHeight: 6,
-                  backgroundColor: AppColors.primarySoft,
-                  color: done ? AppColors.success : AppColors.primary,
+      child: Row(
+        children: [
+          UserAvatar(
+            name: m.name,
+            initials: m.name.trim().isEmpty ? '?' : m.name.trim().split(' ').last[0].toUpperCase(),
+            url: m.avatarUrl,
+            radius: 20,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(m.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                    Text(
+                      m.target > 0 ? '${Fmt.compact(m.contributed)} / ${Fmt.compact(m.target)}' : Fmt.money(m.contributed),
+                      style: TextStyle(fontWeight: FontWeight.w700, color: done ? AppColors.success : AppColors.navy),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ]),
-        ),
-      ]),
+                if (m.target > 0) ...[
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: LinearProgressIndicator(
+                      value: ratio,
+                      minHeight: 6,
+                      backgroundColor: AppColors.primarySoft,
+                      color: done ? AppColors.success : AppColors.primary,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -204,15 +244,25 @@ class _GroupFundScreenState extends State<GroupFundScreen> {
       onTap: t.isPending && t.userId == me
           ? () => _continuePending(t)
           : t.orderId != null
-              ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: t.orderId!)))
-              : null,
-      leading: CircleAvatar(backgroundColor: color.withValues(alpha: 0.12), child: Icon(icon, color: color)),
+          ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: t.orderId!)))
+          : null,
+      leading: CircleAvatar(
+        backgroundColor: color.withValues(alpha: 0.12),
+        child: Icon(icon, color: color),
+      ),
       title: Text('$label · ${t.userName}', style: const TextStyle(fontWeight: FontWeight.w600)),
       subtitle: Text('${t.note ?? t.code} · ${Fmt.dateTime(t.createdAt)}'),
-      trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Text('${t.isIncome ? '+' : '-'}${Fmt.money(t.amount)}', style: TextStyle(fontWeight: FontWeight.w800, color: color)),
-        if (t.isPending) const Text('Chờ chuyển khoản', style: TextStyle(fontSize: 11, color: AppColors.warning)),
-      ]),
+      trailing: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text(
+            '${t.isIncome ? '+' : '-'}${Fmt.money(t.amount)}',
+            style: TextStyle(fontWeight: FontWeight.w800, color: color),
+          ),
+          if (t.isPending) const Text('Chờ chuyển khoản', style: TextStyle(fontSize: 11, color: AppColors.warning)),
+        ],
+      ),
     );
   }
 }
@@ -235,34 +285,54 @@ class FundSummaryCard extends StatelessWidget {
         onTap: onOpen,
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              CircleAvatar(backgroundColor: AppColors.primarySoft, child: Icon(Icons.savings_rounded, color: AppColors.primaryDark)),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Quỹ nhóm', style: TextStyle(color: AppColors.textSecondary)),
-                  Text(Fmt.money(balance), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.navy)),
-                ]),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  CircleAvatar(
+                    backgroundColor: AppColors.primarySoft,
+                    child: Icon(Icons.savings_rounded, color: AppColors.primaryDark),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Quỹ nhóm', style: TextStyle(color: AppColors.textSecondary)),
+                        Text(
+                          Fmt.money(balance),
+                          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.navy),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (onTopUp != null)
+                    FilledButton.icon(onPressed: onTopUp, icon: const Icon(Icons.add_rounded), label: const Text('Nạp quỹ')),
+                  if (onOpen != null) Icon(Icons.chevron_right_rounded, color: AppColors.textHint),
+                ],
               ),
-              if (onTopUp != null)
-                FilledButton.icon(onPressed: onTopUp, icon: const Icon(Icons.add_rounded), label: const Text('Nạp quỹ')),
-              if (onOpen != null) Icon(Icons.chevron_right_rounded, color: AppColors.textHint),
-            ]),
-            if (target > 0) ...[
-              const SizedBox(height: 14),
-              Row(children: [
-                const Expanded(child: Text('Đã góp tháng này', style: TextStyle(fontWeight: FontWeight.w600))),
-                Text('${Fmt.compact(contributed)} / ${Fmt.compact(target)}',
-                    style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.primaryDark)),
-              ]),
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: LinearProgressIndicator(value: ratio, minHeight: 10, backgroundColor: AppColors.primarySoft),
-              ),
+              if (target > 0) ...[
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text('Đã góp tháng này', style: TextStyle(fontWeight: FontWeight.w600)),
+                    ),
+                    Text(
+                      '${Fmt.compact(contributed)} / ${Fmt.compact(target)}',
+                      style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.primaryDark),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: LinearProgressIndicator(value: ratio, minHeight: 10, backgroundColor: AppColors.primarySoft),
+                ),
+              ],
             ],
-          ]),
+          ),
         ),
       ),
     );
@@ -282,13 +352,7 @@ class _AmountDialogState extends State<_AmountDialog> {
   final _text = TextEditingController();
   String? _error;
 
-  List<int> get _quick => {
-        if (widget.suggested >= 10000) widget.suggested.round(),
-        50000,
-        100000,
-        200000,
-        500000,
-      }.toList();
+  List<int> get _quick => {if (widget.suggested >= 10000) widget.suggested.round(), 50000, 100000, 200000, 500000}.toList();
 
   @override
   void initState() {
@@ -318,25 +382,33 @@ class _AmountDialogState extends State<_AmountDialog> {
       title: const Text('Nạp quỹ nhóm'),
       content: SizedBox(
         width: 400,
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          TextField(
-            controller: _text,
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-            onChanged: (_) => setState(() => _error = null),
-            onSubmitted: (_) => _submit(),
-            decoration: InputDecoration(labelText: 'Số tiền (₫)', prefixIcon: const Icon(Icons.payments_outlined), errorText: _error),
-          ),
-          const SizedBox(height: 12),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final q in _quick)
-              ActionChip(
-                label: Text(q == widget.suggested.round() ? 'Phần của tôi ${Fmt.compact(q)}' : Fmt.compact(q)),
-                onPressed: () => setState(() => _set(q)),
-              ),
-          ]),
-        ]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: _text,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+              onChanged: (_) => setState(() => _error = null),
+              onSubmitted: (_) => _submit(),
+              decoration: InputDecoration(labelText: 'Số tiền (₫)', prefixIcon: const Icon(Icons.payments_outlined), errorText: _error),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final q in _quick)
+                  ActionChip(
+                    label: Text(q == widget.suggested.round() ? 'Phần của tôi ${Fmt.compact(q)}' : Fmt.compact(q)),
+                    onPressed: () => setState(() => _set(q)),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Đóng')),
@@ -370,8 +442,10 @@ class _TopUpScreenState extends State<_TopUpScreen> {
         builder: (c) => AlertDialog(
           icon: const Icon(Icons.check_circle_rounded, color: AppColors.success, size: 64),
           title: const Text('Nạp quỹ thành công', textAlign: TextAlign.center),
-          content: Text('Đã cộng ${Fmt.money(widget.transaction.amount)} vào quỹ.\nSố dư quỹ: ${Fmt.money(balance)}',
-              textAlign: TextAlign.center),
+          content: Text(
+            'Đã cộng ${Fmt.money(widget.transaction.amount)} vào quỹ.\nSố dư quỹ: ${Fmt.money(balance)}',
+            textAlign: TextAlign.center,
+          ),
           actionsAlignment: MainAxisAlignment.center,
           actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Xong'))],
         ),
@@ -395,80 +469,97 @@ class _TopUpScreenState extends State<_TopUpScreen> {
   Widget build(BuildContext context) {
     final p = widget.payment;
     Widget row(String label, String value, {bool copy = false}) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Row(children: [
-            SizedBox(width: 120, child: Text(label, style: TextStyle(color: AppColors.textSecondary))),
-            Expanded(child: Text(value, style: const TextStyle(fontWeight: FontWeight.w700))),
-            if (copy)
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                tooltip: 'Sao chép',
-                icon: const Icon(Icons.copy_rounded, size: 18),
-                onPressed: () {
-                  Clipboard.setData(ClipboardData(text: value));
-                  showSnack(context, 'Đã sao chép');
-                },
-              ),
-          ]),
-        );
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 120,
+            child: Text(label, style: TextStyle(color: AppColors.textSecondary)),
+          ),
+          Expanded(
+            child: Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
+          ),
+          if (copy)
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: 'Sao chép',
+              icon: const Icon(Icons.copy_rounded, size: 18),
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: value));
+                showSnack(context, 'Đã sao chép');
+              },
+            ),
+        ],
+      ),
+    );
     return Scaffold(
-      appBar: AppBar(title: const Text('Chuyển khoản nạp quỹ')),
+      appBar: AppBar(actions: const [HomeButton()], title: const Text('Chuyển khoản nạp quỹ')),
       body: ResponsiveCenter(
         maxWidth: 520,
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(children: [
-                Text('Quét mã bằng ứng dụng ngân hàng', style: TextStyle(color: AppColors.textSecondary)),
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: AppColors.primary.withValues(alpha: 0.4), width: 2),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: QrImageView(data: p.qrData, size: 220, backgroundColor: Colors.white),
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  children: [
+                    Text('Quét mã bằng ứng dụng ngân hàng', style: TextStyle(color: AppColors.textSecondary)),
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: AppColors.primary.withValues(alpha: 0.4), width: 2),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: QrImageView(data: p.qrData, size: 220, backgroundColor: Colors.white),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      Fmt.money(p.amount),
+                      style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: AppColors.accent),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 16),
-                Text(Fmt.money(p.amount), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: AppColors.accent)),
-              ]),
+              ),
             ),
-          ),
-          const SizedBox(height: 14),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(children: [
-                if (p.bankName != null) row('Ngân hàng', p.bankName!),
-                if (p.accountNo != null) row('Số tài khoản', p.accountNo!, copy: true),
-                if (p.accountName != null) row('Chủ tài khoản', p.accountName!),
-                row('Nội dung CK', p.content, copy: true),
-              ]),
+            const SizedBox(height: 14),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    if (p.bankName != null) row('Ngân hàng', p.bankName!),
+                    if (p.accountNo != null) row('Số tài khoản', p.accountNo!, copy: true),
+                    if (p.accountName != null) row('Chủ tài khoản', p.accountName!),
+                    row('Nội dung CK', p.content, copy: true),
+                  ],
+                ),
+              ),
             ),
-          ),
-          const SizedBox(height: 18),
-          PrimaryButton(
-            label: 'Giả lập đã chuyển khoản',
-            icon: Icons.verified_rounded,
-            color: AppColors.success,
-            loading: _busy,
-            onPressed: _simulate,
-          ),
-          const SizedBox(height: 10),
-          OutlinedButton(onPressed: () => Navigator.pop(context, false), child: const Text('Chuyển khoản sau')),
-          TextButton(
-            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-            onPressed: _cancel,
-            child: const Text('Hủy lệnh nạp'),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Đây là môi trường demo: nút "Giả lập" thay cho bước ngân hàng báo đã nhận tiền. Lệnh nạp chưa chuyển vẫn nằm trong Lịch sử quỹ.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.textHint, fontSize: 12),
-          ),
-        ]),
+            const SizedBox(height: 18),
+            PrimaryButton(
+              label: 'Giả lập đã chuyển khoản',
+              icon: Icons.verified_rounded,
+              color: AppColors.success,
+              loading: _busy,
+              onPressed: _simulate,
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton(onPressed: () => Navigator.pop(context, false), child: const Text('Chuyển khoản sau')),
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+              onPressed: _cancel,
+              child: const Text('Hủy lệnh nạp'),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Đây là môi trường demo: nút "Giả lập" thay cho bước ngân hàng báo đã nhận tiền. Lệnh nạp chưa chuyển vẫn nằm trong Lịch sử quỹ.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.textHint, fontSize: 12),
+            ),
+          ],
+        ),
       ),
     );
   }
